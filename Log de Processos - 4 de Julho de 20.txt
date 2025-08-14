@@ -1,0 +1,158 @@
+Log de Processos - 4 de Julho de 2025
+
+
+  Contexto Inicial:
+   * Diretório de trabalho: C:\Users\igord\Documents\esl-novelo
+   * Estrutura do projeto identificada: frontend (Flutter), backend (Node.js), blockchain (Solidity).
+
+  Fase 1: Aprimoramento da Rastreabilidade (UX e NBR 16274)
+
+
+   1. Pesquisa e Análise da NBR 16274:
+       * Realizada pesquisa web sobre "NBR 16274 rastreabilidade usinas fotovoltaicas requisitos".
+       * Identificados requisitos de documentação, ensaios de comissionamento e inspeção/avaliação de desempenho como cruciais para
+         rastreabilidade.
+
+
+   2. Modificação do Esquema do Banco de Dados (`backend/schema.sql`):
+       * Adicionados novos campos à tabela UsinaFotovoltaica para maior detalhe de rastreabilidade:
+           * fabricante_modulo (VARCHAR)
+           * modelo_modulo (VARCHAR)
+           * quantidade_modulos (INT)
+           * potencia_modulo_unitario_wp (DECIMAL)
+           * fabricante_inversor (VARCHAR)
+           * modelo_inversor (VARCHAR)
+           * quantidade_inversores (INT)
+           * resultados_comissionamento (JSONB)
+           * data_comissionamento (DATE)
+       * Comandos `ALTER TABLE` executados no PostgreSQL para adicionar essas colunas à tabela UsinaFotovoltaica existente, sem perda de
+         dados. Exemplo de comando executado:
+
+
+   1         & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres -d esl_novelo_db -c "ALTER TABLE UsinaFotovoltaica ADD COLUMN
+     fabricante_modulo VARCHAR(255);"
+   2         # (e comandos similares para todas as novas colunas)
+
+
+
+   3. Atualização do Endpoint de Registro de Usinas (`backend/index.js`):
+       * Modificado o endpoint POST /usinas para aceitar e persistir os novos campos da tabela UsinaFotovoltaica no banco de dados.
+
+
+   4. Atualização da Tela de Registro de Usinas (`frontend/lib/registro_usina_screen.dart`):
+       * Adicionados novos campos de entrada na UI para coletar os dados de rastreabilidade (fabricante/modelo de módulos e inversores,
+         quantidades, data de comissionamento, resultados de comissionamento).
+       * A função _selectDate foi ajustada para ser reutilizável.
+
+
+   5. Atualização do Serviço de Usinas (`frontend/lib/services/usina_service.dart`):
+       * Modificado o método registrarUsina para incluir os novos parâmetros e enviá-los ao backend.
+
+  Fase 2: Implementação do Dashboard de Visão Geral
+
+
+   1. Criação de Endpoint de Resumo (`backend/index.js`):
+       * Adicionado o endpoint GET /usinas/summary para retornar a quantidade total de usinas e um valuation estimado (baseado na capacidade
+         total).
+
+
+   2. Criação da Tela de Dashboard (`frontend/lib/dashboard_screen.dart`):
+       * Novo arquivo criado com a estrutura básica do dashboard, incluindo exibição do resumo das usinas e um carrossel de notícias (com
+         placeholders).
+       * Lógica para chamar UsinaService.getUsinaSummary() e exibir os dados.
+
+
+   3. Atualização do Serviço de Usinas (`frontend/lib/services/usina_service.dart`):
+       * Adicionado o método getUsinaSummary() para fazer a requisição ao novo endpoint do backend.
+
+
+   4. Integração do Dashboard no Aplicativo (`frontend/lib/main.dart`):
+       * Adicionada a rota /dashboard para DashboardScreen.
+       * Adicionado um botão na DiagnosticoScreen para navegar para o dashboard.
+
+  Fase 3: Desenvolvimento da Calculadora de Investimento
+
+
+   1. Criação da Tela da Calculadora (`frontend/lib/investment_calculator_screen.dart`):
+       * Novo arquivo criado com o formulário de entrada para perfil de investimento, localização, tamanho do investimento, consumo mensal e
+         tarifa média.
+       * Correções de erros de sintaxe e tipo (TextEditingController para _stateController e _cityController, escape de $ em labelText).
+
+
+   2. Integração da Calculadora no Aplicativo (`frontend/lib/main.dart`):
+       * Adicionada a rota /investment_calculator para InvestmentCalculatorScreen.
+       * Adicionado um botão na DiagnosticoScreen para navegar para a calculadora.
+
+
+   3. Criação do Serviço de Investimento (`frontend/lib/services/investment_service.dart`):
+       * Novo arquivo criado com a lógica de cálculo de ROI e Payback, incluindo variáveis para perdas do sistema, irradiação solar, O&M e
+         inflação.
+
+
+   4. Integração do Serviço de Investimento na Tela da Calculadora (`frontend/lib/investment_calculator_screen.dart`):
+       * A tela agora utiliza o InvestmentService para realizar os cálculos e exibe os resultados.
+
+
+   5. Integração do LLM (Backend e Frontend):
+       * Instalação da dependência: npm install @google/generative-ai no diretório backend.
+       * Criação do Serviço LLM (`backend/llmService.js`):
+           * Novo arquivo criado para encapsular a lógica de chamada à API do Google Gemini.
+           * Configurado para usar a GEMINI_API_KEY de uma variável de ambiente.
+           * Contém a função getInvestmentSuggestion para gerar prompts e chamar o modelo.
+       * Atualização do `backend/index.js`:
+           * Importado o llmService.
+           * Adicionado o endpoint POST /llm/suggest-investment para receber dados do frontend, chamar o LLM e retornar a sugestão.
+       * Atualização da Tela da Calculadora (`frontend/lib/investment_calculator_screen.dart`):
+           * Adicionada lógica para chamar o endpoint /llm/suggest-investment no backend após o cálculo local.
+           * Exibição da sugestão do LLM na UI.
+       * Tentativas de Depuração do LLM:
+           * Tentativas de usar gemini-pro e gemini-1.0-pro como nomes de modelo.
+           * Tentativas de listar modelos programaticamente (genAI.listModels()) que resultaram em TypeError.
+           * Problema atual: Erro 404 Not Found persistente ao chamar a API do Gemini, indicando possível problema com a chave de API ou
+             permissões.
+       * **Solução Temporária para LLM:** Implementado um serviço de LLM "mockado" em `backend/llmService.js` para retornar sugestões baseadas em regras simples, permitindo o desenvolvimento contínuo sem dependência de API externa.
+
+**Adição de Logotipo:**
+
+1.  **Criação de Diretório e Cópia de Arquivo:**
+    *   Diretório `frontend/assets/images` criado (se não existisse).
+    *   Arquivo `logonovelo.png` copiado para `frontend/assets/images/`.
+
+2.  **Declaração de Asset em `pubspec.yaml`:**
+    *   `logonovelo.png` declarado em `frontend/pubspec.yaml` na seção `assets`.
+
+3.  **Adição do Logotipo à Tela de Login (`login_screen.dart`):**
+    *   Logotipo adicionado à `login_screen.dart` usando `Image.asset('assets/images/logonovelo.png')`.
+    *   Altura inicial definida como `150`.
+
+4.  **Ajuste do Tamanho do Logotipo (`login_screen.dart`):**
+    *   Altura do logotipo ajustada de `150` para `250` para melhor visibilidade.
+
+Fase 4: Aprimoramento da Calculadora de Investimento (Integração ANEEL e UX)
+
+  1. Integração de Dados da ANEEL:
+      * Pesquisa e identificação do dataset "Tarifas de Aplicação das Distribuidoras" da ANEEL no dados.gov.br.
+      * Criação do script Python `process_aneel_data.py` para pré-processar o CSV da ANEEL:
+          * Converte unidades (R$/MWh para R$/kWh).
+          * Gera `aneel_tariffs.json` com estrutura otimizada (lista de tarifas por estado e perfil).
+          * Adição de logs de depuração no script Python para verificar a conversão de valores.
+          * Correção de `UnicodeDecodeError` no script Python (codificação `latin-1`).
+          * Correção do mapeamento de distribuidoras para estados no script Python (ex: inclusão de ENEL DISTRIBUICAO SAO PAULO).
+      * Criação de diretório `backend/data/` para armazenar o JSON processado.
+      * Atualização do `backend/index.js` para carregar `aneel_tariffs.json`.
+      * Aprimoramento do endpoint `/api/aneel-tariff` no backend para aceitar `distributor` e `tariffGroup` como parâmetros de filtro.
+      * Adição de novos endpoints no backend:
+          * `/api/aneel-tariffs/distributors`: Retorna lista de distribuidoras por estado e perfil.
+          * `/api/aneel-tariffs/tariff-groups`: Retorna lista de grupos tarifários por estado, perfil e distribuidora.
+
+  2. Melhorias de UX na Calculadora (`frontend/lib/investment_calculator_screen.dart`):
+      * Substituição do `TextFormField` de "Estado (UF)" por `DropdownButtonFormField` populado dinamicamente.
+      * Remoção do `TextFormField` de "Cidade".
+      * Adição de `DropdownButtonFormField` para "Distribuidora" e "Grupo Tarifário" (populados dinamicamente do backend).
+      * Implementação de `NumberTextInputFormatter` personalizado para o campo "Tamanho do Investimento (R$)" para formatação monetária brasileira (ponto para milhar, vírgula para decimal).
+      * Ajuste da máscara para "Tarifa Média (R$/kWh)" para usar vírgula como separador decimal.
+      * Atualização da lógica de parsing para `double.parse` para lidar com o formato brasileiro.
+      * Implementação da função `_fetchAneelTariff` no frontend para buscar a tarifa do backend com base nas seleções.
+      * Atualização da função `_fetchLlmSuggestion` para usar os novos parâmetros de estado, distribuidora e grupo tarifário.
+      * Adição de `_selectedDistributor` e `_selectedTariffGroup` como variáveis de estado.
+      * Adição de `getDistributors` e `getTariffGroups` no `investment_service.dart`.

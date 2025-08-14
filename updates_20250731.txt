@@ -1,0 +1,24 @@
+Atualizações realizadas em 31 de julho de 2025:
+
+1.  **Correção da Notificação de Proficiência (Frontend):**
+    *   Adicionada funcionalidade de "pull-to-refresh" na tela de revisão de proficiência do administrador (`admin_proficiency_review_screen.dart`).
+    *   Implementada notificação na tela do Dashboard (`dashboard_screen.dart`) para administradores, exibindo o número de submissões de proficiência pendentes e um botão para revisar.
+    *   Refatorada a lógica do Dashboard para garantir que administradores sempre vejam o conteúdo principal, independentemente do status da própria proficiência.
+
+2.  **Fluxo de Cadastro de Usinas (Frontend e Backend):**
+    *   **Frontend (`registro_usina_screen.dart`):**
+        *   Substituído o campo de texto livre para o JSON de comissionamento por checklists interativos (radio buttons para NBR 16274 e switches para validação do Databook).
+        *   Adicionadas variáveis de estado para gerenciar as respostas dos checklists.
+        *   A lógica de submissão do formulário agora gera um JSON estruturado a partir das respostas dos checklists.
+    *   **Backend (`index.js` e `schema.sql`):**
+        *   Adicionada a coluna `comissionamento_hash` na tabela `UsinaFotovoltaica` para armazenar o hash SHA-256 do JSON de comissionamento.
+        *   Modificado o endpoint `/usinas` para calcular e armazenar o hash do JSON de comissionamento, garantindo rastreabilidade e lastro.
+        *   Corrigido o `UsinaService` no frontend para enviar o JSON de comissionamento corretamente.
+
+3.  **Conformidade com a LGPD (Frontend):**
+    *   Adicionado um checkbox obrigatório na tela de registro (`registration_screen.dart`) para consentimento dos Termos de Serviço e Política de Privacidade.
+    *   Implementada a funcionalidade de mostrar/ocultar a senha na tela de registro.
+    *   Criadas páginas placeholder para "Termos de Serviço" (`terms_screen.dart`) e "Política de Privacidade" (`privacy_policy_screen.dart`).
+
+4.  **Valuation Estimado:**
+    *   Confirmado que o "Valuation Estimado" no Dashboard é calculado como a soma da capacidade total em kWp de todas as usinas do usuário multiplicada por 1000.

@@ -1,0 +1,52 @@
+Como Recomeçar o Projeto ESL-Novelo
+
+Este guia detalha os passos para iniciar e continuar o desenvolvimento do projeto ESL-Novelo a partir do ponto em que paramos.
+
+**1. Iniciar o Banco de Dados PostgreSQL**
+   Certifique-se de que seu servidor PostgreSQL esteja em execução. Se não estiver, inicie-o através dos serviços do Windows ou do pgAdmin.
+
+**2. Iniciar o Servidor Backend (Node.js)**
+   a. Abra um novo terminal (PowerShell ou CMD).
+   b. Navegue até o diretório do backend:
+      ```bash
+      cd C:\Users\igord\Documents\esl-novelo\backend
+      ```
+   c. **(Importante para o LLM)** Se você planeja usar a API real do Gemini (e já tem uma chave), defina a variável de ambiente para esta sessão do terminal:
+      ```powershell
+      $env:GEMINI_API_KEY="SUA_CHAVE_DE_API_AQUI" 
+      # Substitua SUA_CHAVE_DE_API_AQUI pela sua chave real do Google AI Studio.
+      # Se você configurou a chave permanentemente no sistema, este passo é opcional para esta sessão.
+      ```
+   d. Inicie o servidor backend:
+      ```bash
+      node index.js
+      ```
+      Você deverá ver a mensagem "Servidor da API rodando em http://localhost:3000". Mantenha este terminal aberto.
+
+**3. Iniciar o Aplicativo Frontend (Flutter)**
+   a. Abra um **novo terminal** (mantenha o terminal do backend aberto).
+   b. Navegue até o diretório do frontend:
+      ```bash
+      cd C:\Users\igord\Documents\esl-novelo\frontend
+      ```
+   c. Execute o aplicativo Flutter. Escolha o dispositivo/navegador desejado (ex: Chrome):
+      ```bash
+      flutter run
+      ```
+      Aguarde o aplicativo compilar e iniciar.
+
+**4. Status Atual das Funcionalidades**
+   *   **Autenticação (Registro/Login):** Funcional.
+   *   **Registro de Usinas:** Funcional, com campos expandidos para rastreabilidade NBR 16274.
+   *   **Dashboard:** Funcional, exibindo resumo de usinas e valuation (cálculo simplificado).
+   *   **Calculadora de Investimento:**
+       *   Lógica de cálculo de ROI/Payback aprimorada.
+       *   **Sugestão de LLM:** Atualmente está usando um serviço "mockado" no backend (`backend/llmService.js`) que retorna sugestões baseadas em regras simples. Isso foi feito para permitir o desenvolvimento contínuo sem dependência de uma API de LLM externa gratuita no momento.
+   *   **Logotipo:** Inserido e ajustado na tela de login.
+
+**5. Próximos Passos Sugeridos (Opcional)**
+   *   **Integração Real do LLM:** Se desejar integrar um LLM real, você precisará de uma API (como a do Google AI Studio, que exige uma conta de faturamento, mesmo para o nível gratuito). Você substituiria a lógica mockada em `backend/llmService.js` pela chamada real à API do LLM.
+   *   **Refinamento da Calculadora:** Adicionar mais inputs para a Lei 14.300, integrar dados de irradiação solar por localização, etc.
+   *   **Carrossel de Notícias:** Implementar a busca de notícias reais para o dashboard.
+
+---

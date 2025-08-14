@@ -1,0 +1,119 @@
+Análise Geral do Projeto
+
+  Pontos Fortes:
+
+
+   1. Visão de Negócio Sólida: O projeto tem uma base conceitual muito forte, unindo Geração Distribuída, tokenização e, agora, um mecanismo de recuperação de ativos via crowdfunding. Isso
+      cria um ecossistema com grande potencial de valor.
+   2. Tecnologia Bem Escolhida: A stack (Node.js, Flutter, PostgreSQL) é moderna, robusta e adequada para o escopo do projeto, permitindo um desenvolvimento multiplataforma eficiente.
+   3. Base Funcional Existente: Já temos funcionalidades cruciais implementadas, como autenticação, cadastro de usinas e a base para a calculadora e recuperação de ativos. Não estamos
+      começando do zero.
+   4. Estrutura Organizada: O projeto está bem dividido em frontend, backend e blockchain, o que facilita a manutenção e o desenvolvimento paralelo.
+
+  Pontos Críticos a Melhorar para uma Versão Publicável:
+
+
+   1. Integrações Mockadas/Simuladas:
+       * LLM (Gemini): A funcionalidade mais inovadora da calculadora (llmService.js) ainda usa um serviço mockado. A integração real é um passo crítico pendente.
+       * Blockchain: A interação com o blockchain (blockchainService.js) ainda é superficial e usa endereços de carteira fixos ("hardcoded"). A lógica de distribuição de tokens para a
+         recuperação de ativos precisa ser implementada no Smart Contract e no backend.
+
+
+   2. Experiência do Usuário (UX) e Interface (UI):
+       * Fluxo do Usuário: As telas foram criadas de forma funcional, mas precisam ser conectadas em um fluxo lógico e intuitivo para o usuário final. Por exemplo, após o login, para onde o
+         usuário deve ser direcionado? O que ele deve fazer primeiro?
+       * Polimento Visual: A interface é funcional, mas uma versão pública exige um polimento visual (melhor espaçamento, consistência de componentes, animações sutis, tratamento de "estados
+         vazios", telas de loading, etc.) para transmitir profissionalismo e confiança.
+
+
+   3. Segurança e Robustez:
+       * Validação e Tratamento de Erros: A segurança atual é básica. Precisamos de validação de entrada mais rigorosa em todos os endpoints da API, proteção contra SQL Injection (embora o
+         uso de queries parametrizadas já ajude muito) e tratamento de erros mais detalhado para não expor informações sensíveis.
+       * Gerenciamento de Chaves e Segredos: A chave da API do Gemini e outras chaves futuras precisam ser gerenciadas de forma segura (ex: usando serviços como AWS Secrets Manager, Google
+         Secret Manager ou, no mínimo, variáveis de ambiente em um servidor de produção).
+
+
+   4. Testes e Qualidade:
+       * Ausência de Testes Automatizados: O projeto não possui uma suíte de testes (unitários, de integração, E2E). Para uma versão publicável, é fundamental ter testes para garantir que
+         novas funcionalidades não quebrem as existentes e que a lógica de negócio (cálculos, regras de investimento) esteja correta.
+
+
+   5. Infraestrutura e Implantação (DevOps):
+       * Ambiente de Produção: Não há uma infraestrutura de produção definida. Precisamos de um plano para hospedar o backend, o banco de dados e fazer o build da versão de produção do
+         aplicativo Flutter.
+
+  ---
+
+  Roadmap Sugerido para 3 Meses
+
+  Este é um plano ambicioso, mas factível se focarmos nos pontos certos a cada mês.
+
+
+  Mês 1: Finalizar o "Core Loop" e Fortalecer a Base
+
+  O objetivo deste mês é ter o fluxo principal do aplicativo 100% funcional e robusto.
+
+
+   1. Backend - Finalizar Integrações:
+       * [Prioridade Máxima] Integrar o Gemini API: Substituir o llmService.js mockado pela chamada real à API do Gemini. Obter uma chave de API e configurá-la de forma segura.
+       * Refinar Lógica de Recuperação: Implementar a lógica de negócio no backend para quando uma meta de recuperação é atingida (mudar status, etc.).
+       * Endpoints de Administração: Criar endpoints básicos (protegidos) para administrar EmpresasServico e criar os PlanosRecuperacao, para que não precisemos fazer isso manualmente no
+         banco de dados.
+
+
+   2. Frontend - Foco no Fluxo Principal:
+       * Conectar a Lógica de Recuperação: Implementar a chamada ao requestRecovery na tela de detalhes da usina do usuário.
+       * Refinar a Calculadora: Garantir que a sugestão real do LLM seja exibida de forma clara e útil.
+       * Melhorar o Feedback ao Usuário: Adicionar indicadores de loading em todas as chamadas de API e exibir mensagens de sucesso/erro mais amigáveis.
+
+
+   3. Testes - Começar Agora:
+       * Backend: Escrever testes unitários para as lógicas mais críticas (cálculos da calculadora, regras de investimento em recuperação).
+       * Frontend: Escrever testes de widget para as telas mais complexas (Calculadora, Recuperação de Ativos).
+
+  Mês 2: Integração Blockchain e Polimento da Experiência
+
+
+  O objetivo é integrar a "mágica" do blockchain e transformar o aplicativo de "funcional" para "agradável de usar".
+
+
+   1. Blockchain - Tornar Real:
+       * Modificar Smart Contract: Adicionar a função distributeRecoveryRewards (ou similar) ao ESLNoveloToken.sol para permitir que o backend distribua tokens para múltiplos investidores de
+         uma vez.
+       * Backend: Implementar a chamada a essa nova função no blockchainService.js. A lógica deve ser acionada quando um plano de recuperação é concluído.
+       * Frontend: Conectar a wallet_address do usuário. Permitir que o usuário veja seu endereço e, talvez, o insira/atualize em seu perfil. O saldo de tokens deve refletir o endereço real
+         do usuário logado.
+
+
+   2. Frontend - Polimento Geral (UI/UX):
+       * Revisar todas as telas para garantir consistência visual.
+       * Implementar "estados vazios" (ex: o que mostrar no dashboard se o usuário não tem usinas?).
+       * Adicionar micro-interações e animações para tornar a experiência mais fluida.
+       * Criar um fluxo de onboarding para novos usuários, se necessário.
+
+
+   3. Infraestrutura - Preparar o Terreno:
+       * Escolher um provedor de nuvem (AWS, Google Cloud, Azure, etc.).
+       * Configurar um banco de dados PostgreSQL de produção.
+       * Criar um plano de deploy para o backend Node.js (ex: usando Docker e um serviço como o AWS App Runner ou Google Cloud Run).
+
+  Mês 3: Testes Finais, Segurança e Lançamento
+
+  O foco total é em qualidade, segurança e o processo de lançamento.
+
+
+   1. Testes e Qualidade:
+       * Testes de Integração: Testar o fluxo completo: registro de usuário -> cadastro de usina -> solicitação de recuperação -> investimento -> recebimento de tokens.
+       * Testes Manuais (UAT): Convidar um pequeno grupo de usuários para testar o aplicativo e coletar feedback.
+       * Correção de Bugs: Focar intensivamente em corrigir todos os bugs encontrados.
+
+
+   2. Segurança:
+       * Revisão de Segurança: Fazer uma revisão completa de todos os endpoints da API e do fluxo de autenticação.
+       * Proteger Chaves: Garantir que todas as chaves de API e segredos do banco de dados estejam fora do código-fonte e sejam carregados de forma segura no ambiente de produção.
+
+
+   3. Implantação (Deployment):
+       * Deploy do Backend: Publicar a API no servidor de produção.
+       * Build e Publicação do Frontend: Gerar as versões de produção do aplicativo Flutter para a Web e, se for o caso, para as lojas de aplicativos (Google Play Store, Apple App Store).
+       * Configurar Domínio e SSL: Apontar um domínio para a API e o frontend web e configurar o HTTPS.

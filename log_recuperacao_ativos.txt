@@ -1,0 +1,39 @@
+Log de Funcionalidade - Recuperação de Ativos (11 de Julho de 2025)
+
+Esta funcionalidade permite que proprietários de usinas solicitem uma análise para recuperação de seus ativos e que outros usuários invistam coletivamente nesses planos de recuperação em troca de tokens.
+
+Fase 1: Estrutura do Backend e Banco de Dados
+
+1.  **Atualização do Esquema do Banco de Dados (`backend/schema.sql`):**
+    *   Adicionada a coluna `wallet_address` à tabela `Usuarios` para vincular usuários a carteiras blockchain.
+    *   Criada a tabela `EmpresasServico` para cadastrar empresas especializadas em O&M.
+    *   Criada a tabela `SolicitacoesRecuperacao` para rastrear os pedidos de análise de ativos.
+    *   Criada a tabela `PlanosRecuperacao` para detalhar os custos, metas e status dos planos de recuperação.
+    *   Criada a tabela `InvestimentosRecuperacao` para registrar os investimentos feitos por usuários nos planos.
+
+2.  **Criação de Endpoints da API (`backend/index.js`):**
+    *   `POST /api/usinas/:id/solicitar-recuperacao`: Permite que o proprietário de uma usina inicie um pedido de recuperação.
+    *   `GET /api/recuperacao/planos`: Lista todos os planos de recuperação que estão abertos para investimento. Endpoint público.
+    *   `POST /api/recuperacao/planos/:id/investir`: Permite que um usuário autenticado invista um valor em um plano específico, atualizando o total arrecadado.
+
+Fase 2: Interface do Usuário (Frontend)
+
+1.  **Criação do Serviço (`frontend/lib/services/recovery_service.dart`):**
+    *   Implementado um novo serviço para encapsular a comunicação com os novos endpoints da API de recuperação de ativos.
+
+2.  **Criação da Tela (`frontend/lib/asset_recovery_screen.dart`):**
+    *   Desenvolvida uma nova tela para listar os planos de recuperação disponíveis.
+    *   A tela exibe informações detalhadas de cada plano, como nome da usina, descrição dos serviços, meta de investimento e valor já arrecadado.
+    *   Inclui uma barra de progresso visual para cada plano.
+    *   Implementado um diálogo (`AlertDialog`) que permite aos usuários inserir um valor e confirmar o investimento.
+
+3.  **Integração e Navegação (`frontend/lib/main.dart`):**
+    *   Adicionada a rota `/asset_recovery` ao mapa de rotas principal do aplicativo.
+    *   Adicionado um botão de destaque na tela de diagnóstico (`DiagnosticoScreen`) para navegar até a nova tela de Recuperação de Ativos.
+
+Fase 3: Depuração e Correções
+
+*   Adicionada a dependência `flutter_secure_storage` ao `pubspec.yaml`.
+*   Corrigidos erros de compilação no frontend relacionados a estilos de texto depreciados (ex: `headline6` para `titleLarge`).
+*   Corrigidos erros de sintaxe no Dart por falta de escape em caracteres especiais (`$`).
+*   Resolvido o erro de navegação `Could not find a generator for route` garantindo que a rota `/asset_recovery` estivesse corretamente registrada e que o aplicativo fosse reiniciado (cold restart) para carregar a nova tabela de rotas.
