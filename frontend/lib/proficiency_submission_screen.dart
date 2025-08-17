@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import 'package:frontend/services/auth_service.dart'; // Assuming AuthService is in services folder
+import 'package:frontend/services/auth_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProficiencySubmissionScreen extends StatefulWidget {
   const ProficiencySubmissionScreen({super.key});
@@ -34,8 +33,8 @@ class _ProficiencySubmissionScreenState extends State<ProficiencySubmissionScree
     }
 
     try {
-      final token = await AuthService.getToken();
-      if (token == null) {
+      final user = AuthService().getCurrentUser();
+      if (user == null) {
         setState(() {
           _errorMessage = 'Você não está autenticado. Por favor, faça login novamente.';
           _isLoading = false;
@@ -44,29 +43,19 @@ class _ProficiencySubmissionScreenState extends State<ProficiencySubmissionScree
         return;
       }
 
-      final response = await http.post(
-        Uri.parse('http://localhost:3000/proficiency/submit-proficiency'), // Adjust URL as needed
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: json.encode({'description': description}),
-      );
+      // Update the user's profile with the proficiency description
+      await Supabase.instance.client
+          .from('profiles')
+          .update({'proficiency_description': description, 'proficiency_status': 'pending_review'})
+          .eq('id', user.id);
 
-      if (response.statusCode == 200) {
-        setState(() {
-          _successMessage = 'Sua descrição foi enviada para revisão. Você será notificado sobre o status.';
-        });
-        // Optionally navigate to a pending screen or show a dialog
-      } else {
-        final errorData = json.decode(response.body);
-        setState(() {
-          _errorMessage = errorData['error'] ?? 'Erro ao enviar a descrição de proficiência.';
-        });
-      }
+      setState(() {
+        _successMessage = 'Sua descrição foi enviada para revisão. Você será notificado sobre o status.';
+      });
+      // Optionally navigate to a pending screen or show a dialog
     } catch (e) {
       setState(() {
-        _errorMessage = 'Erro de conexão: $e';
+        _errorMessage = 'Erro: $e';
       });
     } finally {
       setState(() {

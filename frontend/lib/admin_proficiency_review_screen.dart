@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
-import 'package:frontend/services/auth_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AdminProficiencyReviewScreen extends StatefulWidget {
   const AdminProficiencyReviewScreen({super.key});
@@ -11,9 +9,10 @@ class AdminProficiencyReviewScreen extends StatefulWidget {
 }
 
 class _AdminProficiencyReviewScreenState extends State<AdminProficiencyReviewScreen> {
-  List<dynamic> _pendingUsers = [];
+  List<Map<String, dynamic>> _pendingUsers = [];
   bool _isLoading = true;
   String? _errorMessage;
+  final SupabaseClient _client = Supabase.instance.client;
 
   @override
   void initState() {
@@ -28,35 +27,20 @@ class _AdminProficiencyReviewScreenState extends State<AdminProficiencyReviewScr
     });
 
     try {
-      final token = await AuthService.getToken();
-      if (token == null) {
-        setState(() {
-          _errorMessage = 'Você não está autenticado. Por favor, faça login novamente.';
-          _isLoading = false;
-        });
-        return;
-      }
+      // Com a v2 do supabase-flutter, o `select` retorna os dados diretamente.
+      // O tratamento de erros é feito com try/catch.
+      final data = await _client
+          .from('profiles')
+          .select('id, full_name, username, proficiency_description, proficiency_status')
+          .eq('proficiency_status', 'pending_review');
 
-      final response = await http.get(
-        Uri.parse('http://localhost:3000/proficiency/pending-proficiencies'), // Adjust URL as needed
-        headers: {
-          'Authorization': 'Bearer $token',
-        },
-      );
-
-      if (response.statusCode == 200) {
-        setState(() {
-          _pendingUsers = json.decode(response.body);
-        });
-      } else {
-        final errorData = json.decode(response.body);
-        setState(() {
-          _errorMessage = errorData['error'] ?? 'Erro ao carregar usuários pendentes.';
-        });
-      }
+      // O resultado já é uma List<Map<String, dynamic>>
+      setState(() {
+        _pendingUsers = data;
+      });
     } catch (e) {
       setState(() {
-        _errorMessage = 'Erro de conexão: $e';
+        _errorMessage = 'Erro ao carregar usuários pendentes: $e';
       });
     } finally {
       setState(() {
@@ -65,52 +49,27 @@ class _AdminProficiencyReviewScreenState extends State<AdminProficiencyReviewScr
     }
   }
 
-  Future<void> _reviewProficiency(String userId, bool approve) async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
+  Future<void> _updateProficiencyStatus(String userId, bool approve) async {
     try {
-      final token = await AuthService.getToken();
-      if (token == null) {
-        setState(() {
-          _errorMessage = 'Você não está autenticado. Por favor, faça login novamente.';
-          _isLoading = false;
-        });
-        return;
-      }
+      final newStatus = approve ? 'approved' : 'rejected';
+      
+      // Na v2, o `update` não retorna um objeto de resposta, ele apenas executa ou lança um erro.
+      await _client
+          .from('profiles')
+          .update({'proficiency_status': newStatus, 'proficiency_reviewed_at': DateTime.now().toIso8601String()})
+          .eq('id', userId);
 
-      final String endpoint = approve
-          ? 'http://localhost:3000/proficiency/approve-proficiency/$userId'
-          : 'http://localhost:3000/proficiency/reject-proficiency/$userId';
+      // Recarrega a lista para remover o usuário recém-revisado.
+      await _fetchPendingUsers();
 
-      final response = await http.post(
-        Uri.parse(endpoint),
-        headers: {
-          'Authorization': 'Bearer $token',
-        },
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Usuário ${approve ? "aprovado" : "rejeitado"} com sucesso.')),
       );
 
-      if (response.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Proficiência do usuário ${approve ? 'aprovada' : 'rejeitada'} com sucesso!')),
-        );
-        _fetchPendingUsers(); // Refresh the list
-      } else {
-        final errorData = json.decode(response.body);
-        setState(() {
-          _errorMessage = errorData['error'] ?? 'Erro ao revisar proficiência.';
-        });
-      }
     } catch (e) {
-      setState(() {
-        _errorMessage = 'Erro de conexão: $e';
-      });
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Erro ao revisar proficiência: $e')),
+      );
     }
   }
 
@@ -124,7 +83,16 @@ class _AdminProficiencyReviewScreenState extends State<AdminProficiencyReviewScr
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _errorMessage != null
-              ? Center(child: Text(_errorMessage!))
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(_errorMessage!),
+                      const SizedBox(height: 16),
+                      ElevatedButton(onPressed: _fetchPendingUsers, child: const Text('Tentar Novamente')),
+                    ],
+                  ),
+                )
               : _pendingUsers.isEmpty
                   ? const Center(child: Text('Nenhuma submissão pendente no momento.'))
                   : RefreshIndicator(
@@ -140,8 +108,8 @@ class _AdminProficiencyReviewScreenState extends State<AdminProficiencyReviewScr
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Nome: ${user['nome']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                  Text('Email: ${user['email']}'),
+                                  Text('Nome: ${user['full_name'] ?? 'N/A'}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  Text('Email: ${user['username'] ?? 'N/A'}'), // Assuming username is email for now
                                   const SizedBox(height: 8),
                                   const Text('Descrição da Proficiência:', style: TextStyle(fontWeight: FontWeight.bold)),
                                   Text(user['proficiency_description'] ?? 'N/A'),
@@ -150,13 +118,13 @@ class _AdminProficiencyReviewScreenState extends State<AdminProficiencyReviewScr
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
                                       ElevatedButton(
-                                        onPressed: () => _reviewProficiency(user['id'], true),
+                                        onPressed: () => _updateProficiencyStatus(user['id'], true),
                                         style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
                                         child: const Text('Aprovar'),
                                       ),
                                       const SizedBox(width: 8),
                                       ElevatedButton(
-                                        onPressed: () => _reviewProficiency(user['id'], false),
+                                        onPressed: () => _updateProficiencyStatus(user['id'], false),
                                         style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
                                         child: const Text('Rejeitar'),
                                       ),
@@ -169,10 +137,6 @@ class _AdminProficiencyReviewScreenState extends State<AdminProficiencyReviewScr
                         },
                       ),
                     ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _fetchPendingUsers,
-        child: const Icon(Icons.refresh),
-      ),
     );
   }
 }

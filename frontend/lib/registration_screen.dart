@@ -26,15 +26,15 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       });
 
       try {
-        final success = await _authService.register(
-          _nomeController.text,
+        final user = await _authService.signUp(
           _emailController.text,
           _passwordController.text,
+          nome: _nomeController.text,
         );
 
-        if (success) {
+        if (user != null) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Registro realizado com sucesso! Faça o login.')),
+            const SnackBar(content: Text('Registro realizado com sucesso! Verifique seu e-mail para confirmar.')),
           );
           Navigator.of(context).pop(); // Volta para a tela de login
         } else {
@@ -44,7 +44,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         }
       } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro de conexão: $e')),
+          SnackBar(content: Text('Erro: $e')),
         );
       }
 

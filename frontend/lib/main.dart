@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import './source_selection_screen.dart';
 import './proficiency_submission_screen.dart'; 
 import './admin_proficiency_review_screen.dart'; 
@@ -10,10 +11,17 @@ import './asset_recovery_screen.dart';
 import './dashboard_screen.dart'; 
 import './investment_calculator_screen.dart';
 import './send_token_screen.dart'; 
-import './transaction_history_screen.dart'; 
+import './transaction_history_screen.dart';
+import './log_production_screen.dart'; // Importa a nova tela
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: 'https://negflugekarwfgcjabgh.supabase.co',
+    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5lZ2ZsdWdla2Fyd2ZnY2phYmdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUyODY2NjEsImV4cCI6MjA3MDg2MjY2MX0.26l2AxQME8bmSz-I2ZWMTc9MLv17VT-bH1yWB0xx8jQ',
+  );
+
   runApp(const MyApp());
 }
 
@@ -44,6 +52,7 @@ class MyApp extends StatelessWidget {
         '/asset_recovery': (context) => const AssetRecoveryScreen(),
         '/proficiency_submission': (context) => const ProficiencySubmissionScreen(),
         '/admin_proficiency_review': (context) => const AdminProficiencyReviewScreen(),
+        '/log_production': (context) => const LogProductionScreen(), // Rota para a nova tela
       },
     );
   }
@@ -63,7 +72,7 @@ class DiagnosticoScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () async {
-              await AuthService.logout();
+              await AuthService().signOut();
               Navigator.of(context).pushReplacement(
                 MaterialPageRoute(builder: (context) => const SourceSelectionScreen()),
               );

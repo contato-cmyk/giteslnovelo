@@ -27,15 +27,18 @@ class _RecoveryRequestDetailsScreenState extends State<RecoveryRequestDetailsScr
   }
 
   Future<void> _loadRequestDetails() async {
-    final result = await _recoveryService.getRecoveryRequestDetails(widget.requestId);
-    setState(() {
-      if (result['success']) {
-        _requestDetails = result['data'];
-      } else {
-        _errorMessage = result['error'];
-      }
-      _isLoading = false;
-    });
+    try {
+      final details = await _recoveryService.getRecoveryRequestDetails(widget.requestId);
+      setState(() {
+        _requestDetails = details;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Erro ao carregar detalhes da solicitação: $e';
+        _isLoading = false;
+      });
+    }
   }
 
   Future<void> _submitProposal() async {
@@ -43,16 +46,15 @@ class _RecoveryRequestDetailsScreenState extends State<RecoveryRequestDetailsScr
       final description = _descriptionController.text;
       final estimatedValue = double.tryParse(_estimatedValueController.text);
 
-      final result = await _recoveryService.submitProposal(widget.requestId, description, estimatedValue);
-
-      if (result['success']) {
+      try {
+        await _recoveryService.submitProposal(widget.requestId, description, estimatedValue);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Proposta enviada com sucesso!')),
         );
         Navigator.of(context).pop();
-      } else {
+      } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao enviar proposta: ${result['error']}')),
+          SnackBar(content: Text('Erro ao enviar proposta: $e')),
         );
       }
     }

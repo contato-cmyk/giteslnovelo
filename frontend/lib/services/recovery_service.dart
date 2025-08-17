@@ -1,102 +1,86 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RecoveryService {
-  final String _baseUrl = 'http://localhost:3000'; // Replace with your backend URL
-  final _storage = const FlutterSecureStorage();
+  final SupabaseClient _client = Supabase.instance.client;
 
-  Future<Map<String, dynamic>> getRecoveryRequests() async {
-    final token = await _storage.read(key: 'token');
+  Future<List<Map<String, dynamic>>> getRecoveryRequests() async {
+    final response = await _client
+        .from('RecoveryRequests')
+        .select('*, UsinaFotovoltaica(nome_usina, capacidade_kwp, latitude, longitude)')
+        .eq('status', 'open');
 
-    final response = await http.get(
-      Uri.parse('$_baseUrl/api/recovery/requests'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    );
-
-    if (response.statusCode == 200) {
-      return {'success': true, 'data': jsonDecode(response.body)};
-    } else {
-      return {'success': false, 'error': jsonDecode(response.body)['error']};
-    }
+    return (response as List<dynamic>).cast<Map<String, dynamic>>();
   }
 
   Future<Map<String, dynamic>> getRecoveryRequestDetails(String requestId) async {
-    final token = await _storage.read(key: 'token');
+    final response = await _client
+        .from('RecoveryRequests')
+        .select('*, UsinaFotovoltaica(*)')
+        .eq('id', requestId)
+        .single();
 
-    final response = await http.get(
-      Uri.parse('$_baseUrl/api/recovery/requests/$requestId'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    );
-
-    if (response.statusCode == 200) {
-      return {'success': true, 'data': jsonDecode(response.body)};
-    } else {
-      return {'success': false, 'error': jsonDecode(response.body)['error']};
-    }
+    return response as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> submitProposal(String requestId, String description, double? estimatedValue) async {
-    final token = await _storage.read(key: 'token');
-
-    final response = await http.post(
-      Uri.parse('$_baseUrl/api/recovery/requests/$requestId/proposals'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode({
-        'description': description,
-        'estimated_value': estimatedValue,
-      }),
-    );
-
-    if (response.statusCode == 201) {
-      return {'success': true, 'data': jsonDecode(response.body)};
-    } else {
-      return {'success': false, 'error': jsonDecode(response.body)['error']};
+  Future<void> submitProposal(String requestId, String description, double? estimatedValue) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('Usuário não autenticado.');
     }
+
+    final providerResponse = await _client
+        .from('ServiceProviders')
+        .select('id')
+        .eq('user_id', user.id)
+        .single();
+
+    final providerId = providerResponse['id'];
+
+    await _client.from('Proposals').insert({
+      'request_id': requestId,
+      'provider_id': providerId,
+      'description': description,
+      'estimated_value': estimatedValue,
+    });
   }
 
-  Future<Map<String, dynamic>> getProposals(String requestId) async {
-    final token = await _storage.read(key: 'token');
+  Future<List<Map<String, dynamic>>> getProposals(String requestId) async {
+    final response = await _client
+        .from('Proposals')
+        .select('*, ServiceProviders(company_name)')
+        .eq('request_id', requestId);
 
-    final response = await http.get(
-      Uri.parse('$_baseUrl/api/recovery/requests/$requestId/proposals'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    );
-
-    if (response.statusCode == 200) {
-      return {'success': true, 'data': jsonDecode(response.body)};
-    } else {
-      return {'success': false, 'error': jsonDecode(response.body)['error']};
-    }
+    return (response as List<dynamic>).cast<Map<String, dynamic>>();
   }
 
-  Future<Map<String, dynamic>> acceptProposal(String proposalId) async {
-    final token = await _storage.read(key: 'token');
+  Future<void> acceptProposal(String proposalId) async {
+    await _client.rpc('accept_proposal', params: {'p_proposal_id': proposalId});
+  }
 
-    final response = await http.post(
-      Uri.parse('$_baseUrl/api/recovery/proposals/$proposalId/accept'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    );
-
-    if (response.statusCode == 200) {
-      return {'success': true, 'data': jsonDecode(response.body)};
-    } else {
-      return {'success': false, 'error': jsonDecode(response.body)['error']};
+  Future<void> createRecoveryRequest(String usinaId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('Usuário não autenticado.');
     }
+
+    await _client.from('RecoveryRequests').insert({
+      'usina_id': usinaId,
+      'requester_id': user.id,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getOpenRecoveryRequests() async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('Usuário não autenticado.');
+    }
+
+    final response = await _client
+        .from('RecoveryRequests')
+        .select('id')
+        .eq('requester_id', user.id)
+        .eq('status', 'open');
+
+    return (response as List<dynamic>).cast<Map<String, dynamic>>();
   }
 }

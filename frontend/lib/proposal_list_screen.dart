@@ -23,27 +23,30 @@ class _ProposalListScreenState extends State<ProposalListScreen> {
   }
 
   Future<void> _loadProposals() async {
-    final result = await _recoveryService.getProposals(widget.requestId);
-    setState(() {
-      if (result['success']) {
-        _proposals = List<Map<String, dynamic>>.from(result['data']);
-      } else {
-        _errorMessage = result['error'];
-      }
-      _isLoading = false;
-    });
+    try {
+      final proposals = await _recoveryService.getProposals(widget.requestId);
+      setState(() {
+        _proposals = proposals;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Erro ao carregar propostas: $e';
+        _isLoading = false;
+      });
+    }
   }
 
   Future<void> _acceptProposal(String proposalId) async {
-    final result = await _recoveryService.acceptProposal(proposalId);
-    if (result['success']) {
+    try {
+      await _recoveryService.acceptProposal(proposalId);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Proposta aceita com sucesso!')),
       );
       _loadProposals(); // Recarrega as propostas para atualizar o status
-    } else {
+    } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erro ao aceitar proposta: ${result['error']}')),
+        SnackBar(content: Text('Erro ao aceitar proposta: $e')),
       );
     }
   }

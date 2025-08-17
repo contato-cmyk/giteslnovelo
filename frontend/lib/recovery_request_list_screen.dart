@@ -22,15 +22,18 @@ class _RecoveryRequestListScreenState extends State<RecoveryRequestListScreen> {
   }
 
   Future<void> _loadRecoveryRequests() async {
-    final result = await _recoveryService.getRecoveryRequests();
-    setState(() {
-      if (result['success']) {
-        _recoveryRequests = List<Map<String, dynamic>>.from(result['data']);
-      } else {
-        _errorMessage = result['error'];
-      }
-      _isLoading = false;
-    });
+    try {
+      final requests = await _recoveryService.getRecoveryRequests();
+      setState(() {
+        _recoveryRequests = requests;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Erro ao carregar solicitações: $e';
+        _isLoading = false;
+      });
+    }
   }
 
   @override

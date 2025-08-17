@@ -10,7 +10,7 @@ const recoveryRoutes = require('./recovery');
 const authenticateToken = require('./middleware');
 const llmService = require('./llmService');
 const blockchainService = require('./blockchainService');
-const aneelTariffs = require('./data/aneel_tariffs.json'); // Carrega os dados da ANEEL
+const reportService = require('./reportService'); // Serviço para gerar relatórios em PDF
 
 const app = express();
 app.use(cors());
@@ -18,115 +18,102 @@ const port = 3000;
 
 app.use(express.json());
 
-// Rotas de autenticação
-app.use('/auth', authRoutes);
-app.use('/proficiency', proficiencyRoutes);
-app.use('/proficiency', proficiencyRoutes);
+// Padronizando todas as rotas para usar o prefixo /api
+app.use('/api/auth', authRoutes);
+app.use('/api/proficiency', proficiencyRoutes);
 app.use('/api/service-providers', serviceProvidersRoutes);
 
 app.get('/', (req, res) => {
   res.send('API do ESL - NOVELO funcionando!');
 });
 
+// --- NOVOS ENDPOINTS DE TARIFA (consultando o banco de dados) ---
+
 /**
- * Endpoint para buscar tarifas da ANEEL.
- * Agora aceita distribuidora e grupo tarifário para busca mais granular.
+ * Endpoint para buscar a tarifa mais relevante da ANEEL no banco de dados.
  */
-app.get('/api/aneel-tariff', (req, res) => {
+app.get('/api/aneel-tariff', async (req, res) => {
   const { state, investmentProfile, distributor, tariffGroup } = req.query;
 
   if (!state || !investmentProfile) {
     return res.status(400).json({ error: 'Estado (state) e Perfil de Investimento (investmentProfile) são obrigatórios.' });
   }
 
-  const stateTariffs = aneelTariffs[state.toUpperCase()];
-  if (!stateTariffs) {
-    console.log(`404: Tarifas não encontradas para o estado ${state.toUpperCase()}.`);
-    return res.status(404).json({ error: 'Tarifas não encontradas para o estado fornecido.' });
-  }
+  try {
+    let query = 'SELECT tarifa_total, tarifa_te, tarifa_tusd FROM TarifasANEEL WHERE estado = $1 AND perfil_investimento = $2 AND NOW() BETWEEN inicio_vigencia AND fim_vigencia';
+    const params = [state.toUpperCase(), investmentProfile];
 
-  let filteredTariffs = stateTariffs[investmentProfile];
+    if (distributor) {
+      params.push(distributor);
+      query += ` AND distribuidora = ${params.length}`;
+    }
+    if (tariffGroup) {
+      params.push(tariffGroup);
+      query += ` AND classe = ${params.length}`;
+    }
 
-  if (!filteredTariffs) {
-    console.log(`404: Tarifa não encontrada para o perfil de investimento ${investmentProfile} no estado ${state.toUpperCase()}. Conteúdo de stateTariffs:`, stateTariffs);
-    return res.status(404).json({ error: 'Tarifa não encontrada para o perfil de investimento no estado fornecido.' });
-  }
+    query += ' ORDER BY id DESC LIMIT 1'; // Pega o registro mais recente que corresponde
 
-  if (distributor) {
-    filteredTariffs = filteredTariffs.filter(t => t.distribuidora === distributor);
-  }
+    const { rows } = await db.query(query, params);
 
-  if (tariffGroup) {
-    filteredTariffs = filteredTariffs.filter(t => t.classe === tariffGroup);
-  }
-
-  if (filteredTariffs.length > 0) {
-    const tariff = filteredTariffs[0];
-    res.status(200).json({ te: tariff.tarifa_total / 2, tusd: tariff.tarifa_total / 2 });
-  } else {
-    res.status(404).json({ error: 'Nenhuma tarifa encontrada com os critérios fornecidos.' });
+    if (rows.length > 0) {
+      const tariff = rows[0];
+      res.status(200).json({ te: tariff.tarifa_te, tusd: tariff.tarifa_tusd });
+    } else {
+      res.status(404).json({ error: 'Nenhuma tarifa ativa encontrada com os critérios fornecidos.' });
+    }
+  } catch (err) {
+    console.error('Erro ao buscar tarifa no banco de dados:', err);
+    res.status(500).json({ error: 'Erro interno do servidor.' });
   }
 });
 
 /**
- * Endpoint para obter a lista de distribuidoras para um dado estado e perfil.
+ * Endpoint para obter a lista de distribuidoras para um dado estado e perfil, do banco de dados.
  */
-app.get('/api/aneel-tariffs/distributors', (req, res) => {
+app.get('/api/aneel-tariffs/distributors', async (req, res) => {
   const { state, investmentProfile } = req.query;
 
   if (!state || !investmentProfile) {
     return res.status(400).json({ error: 'Estado (state) e Perfil de Investimento (investmentProfile) são obrigatórios.' });
   }
 
-  const stateTariffs = aneelTariffs[state.toUpperCase()];
-  if (!stateTariffs) {
-    console.log(`404: Tarifas (distribuidores) não encontradas para o estado ${state.toUpperCase()}.`);
-    return res.status(404).json({ error: 'Tarifas não encontradas para o estado fornecido.' });
+  try {
+    const query = 'SELECT DISTINCT distribuidora FROM TarifasANEEL WHERE estado = $1 AND perfil_investimento = $2 ORDER BY distribuidora ASC';
+    const { rows } = await db.query(query, [state.toUpperCase(), investmentProfile]);
+    const distributors = rows.map(r => r.distribuidora);
+    res.status(200).json({ distributors });
+  } catch (err) {
+    console.error('Erro ao listar distribuidoras do banco de dados:', err);
+    res.status(500).json({ error: 'Erro interno do servidor.' });
   }
-
-  const tariffsForProfile = stateTariffs[investmentProfile];
-  if (!tariffsForProfile) {
-    console.log(`404: Tarifas (distribuidores) não encontradas para o perfil de investimento ${investmentProfile} no estado ${state.toUpperCase()}. Conteúdo de stateTariffs:`, stateTariffs);
-    return res.status(404).json({ error: 'Tarifas não encontradas para o perfil de investimento no estado fornecido.' });
-  }
-
-  const distributors = [...new Set(tariffsForProfile.map(t => t.distribuidora))].sort();
-  res.status(200).json({ distributors });
 });
 
 /**
- * Endpoint para obter a lista de grupos tarifários para um dado estado, perfil e distribuidora.
+ * Endpoint para obter a lista de grupos tarifários para um dado estado, perfil e distribuidora, do banco de dados.
  */
-app.get('/api/aneel-tariffs/tariff-groups', (req, res) => {
+app.get('/api/aneel-tariffs/tariff-groups', async (req, res) => {
   const { state, investmentProfile, distributor } = req.query;
 
   if (!state || !investmentProfile || !distributor) {
     return res.status(400).json({ error: 'Estado (state), Perfil de Investimento (investmentProfile) e Distribuidora (distributor) são obrigatórios.' });
   }
 
-  const stateTariffs = aneelTariffs[state.toUpperCase()];
-  if (!stateTariffs) {
-    console.log(`404: Tarifas (grupos tarifários) não encontradas para o estado ${state.toUpperCase()}.`);
-    return res.status(404).json({ error: 'Tarifas não encontradas para o estado fornecido.' });
+  try {
+    const query = 'SELECT DISTINCT classe FROM TarifasANEEL WHERE estado = $1 AND perfil_investimento = $2 AND distribuidora = $3 ORDER BY classe ASC';
+    const { rows } = await db.query(query, [state.toUpperCase(), investmentProfile, distributor]);
+    const tariffGroups = rows.map(r => r.classe);
+    res.status(200).json({ tariffGroups });
+  } catch (err) {
+    console.error('Erro ao listar grupos tarifários do banco de dados:', err);
+    res.status(500).json({ error: 'Erro interno do servidor.' });
   }
-
-  let tariffsForProfile = stateTariffs[investmentProfile];
-  if (!tariffsForProfile) {
-    console.log(`404: Tarifas (grupos tarifários) não encontradas para o perfil de investimento ${investmentProfile} no estado ${state.toUpperCase()}. Conteúdo de stateTariffs:`, stateTariffs);
-    return res.status(404).json({ error: 'Tarifas não encontradas para o perfil de investimento no estado fornecido.' });
-  }
-
-  tariffsForProfile = tariffsForProfile.filter(t => t.distribuidora === distributor);
-
-  const tariffGroups = [...new Set(tariffsForProfile.map(t => t.classe))].sort();
-  res.status(200).json({ tariffGroups });
 });
 
 /**
  * Endpoint para registrar uma nova usina fotovoltaica.
- * Protegido por autenticação.
  */
-app.post('/usinas', authenticateToken, async (req, res) => {
+app.post('/api/usinas', authenticateToken, async (req, res) => {
   const {
     nome_usina,
     capacidade_kwp,
@@ -153,7 +140,6 @@ app.post('/usinas', authenticateToken, async (req, res) => {
   let comissionamento_hash = null;
   if (resultados_comissionamento) {
     try {
-      // Ensure consistent hashing by stringifying and sorting keys
       const parsedJson = JSON.parse(resultados_comissionamento);
       const canonicalJson = JSON.stringify(parsedJson, Object.keys(parsedJson).sort());
       comissionamento_hash = crypto.createHash('sha256').update(canonicalJson).digest('hex');
@@ -184,10 +170,22 @@ app.post('/usinas', authenticateToken, async (req, res) => {
 });
 
 /**
+ * Endpoint para listar as usinas de um usuário autenticado.
+ */
+app.get('/api/usinas', authenticateToken, async (req, res) => {
+  try {
+    const { rows } = await db.query('SELECT id, nome_usina FROM UsinaFotovoltaica WHERE proprietario_id = $1 ORDER BY nome_usina ASC', [req.user.userId]);
+    res.status(200).json(rows);
+  } catch (err) {
+    console.error('Erro ao listar usinas:', err);
+    res.status(500).json({ error: 'Erro interno do servidor.' });
+  }
+});
+
+/**
 * Endpoint para atualizar o Databook de uma usina fotovoltaica existente.
-* Protegido por autenticação.
 */
-app.put('/usinas/:id/databook', authenticateToken, async (req, res) => {
+app.put('/api/usinas/:id/databook', authenticateToken, async (req, res) => {
   const { id } = req.params;
   const { documentos_databook, pontuacao_databook } = req.body;
 
@@ -217,14 +215,12 @@ app.put('/usinas/:id/databook', authenticateToken, async (req, res) => {
 
 /**
  * Endpoint para um usuário solicitar a recuperação de um ativo (usina).
- * Protegido por autenticação.
  */
 app.post('/api/usinas/:id/solicitar-recuperacao', authenticateToken, async (req, res) => {
   const { id: usina_id } = req.params;
   const usuario_solicitante_id = req.user.userId;
 
   try {
-    // 1. Verifica se a usina pertence ao usuário que está solicitando
     const usinaResult = await db.query('SELECT proprietario_id FROM UsinaFotovoltaica WHERE id = $1', [usina_id]);
     if (usinaResult.rows.length === 0) {
       return res.status(404).json({ error: 'Usina não encontrada.' });
@@ -233,7 +229,6 @@ app.post('/api/usinas/:id/solicitar-recuperacao', authenticateToken, async (req,
       return res.status(403).json({ error: 'Acesso negado. Você não é o proprietário desta usina.' });
     }
 
-    // 2. Verifica se já não existe uma solicitação pendente ou em análise para esta usina
     const existingRequest = await db.query(
       "SELECT id FROM SolicitacoesRecuperacao WHERE usina_id = $1 AND status IN ('Pendente de Análise', 'Em Análise', 'Aguardando Financiamento')",
       [usina_id]
@@ -243,7 +238,6 @@ app.post('/api/usinas/:id/solicitar-recuperacao', authenticateToken, async (req,
       return res.status(409).json({ error: 'Já existe uma solicitação de recuperação ativa para esta usina.' });
     }
 
-    // 3. Cria a nova solicitação de recuperação
     const queryText = 'INSERT INTO SolicitacoesRecuperacao(usina_id, usuario_solicitante_id) VALUES($1, $2) RETURNING *';
     const values = [usina_id, usuario_solicitante_id];
     const { rows } = await db.query(queryText, values);
@@ -257,7 +251,6 @@ app.post('/api/usinas/:id/solicitar-recuperacao', authenticateToken, async (req,
 
 /**
  * Endpoint para listar todos os planos de recuperação abertos para investimento.
- * Não requer autenticação para visualização.
  */
 app.get('/api/recuperacao/planos', async (req, res) => {
   try {
@@ -269,7 +262,7 @@ app.get('/api/recuperacao/planos', async (req, res) => {
       JOIN SolicitacoesRecuperacao s ON p.solicitacao_id = s.id
       JOIN UsinaFotovoltaica u ON s.usina_id = u.id
       WHERE p.status = 'Aberto para Investimento'
-      ORDER BY u.created_at ASC; -- Lógica de priorização inicial (mais antiga primeiro)
+      ORDER BY u.created_at ASC;
     `;
     const { rows } = await db.query(queryText);
     res.status(200).json(rows);
@@ -281,7 +274,6 @@ app.get('/api/recuperacao/planos', async (req, res) => {
 
 /**
  * Endpoint para um investidor aplicar fundos em um plano de recuperação.
- * Protegido por autenticação.
  */
 app.post('/api/recuperacao/planos/:id/investir', authenticateToken, async (req, res) => {
   const { id: plano_id } = req.params;
@@ -293,10 +285,8 @@ app.post('/api/recuperacao/planos/:id/investir', authenticateToken, async (req, 
   }
 
   try {
-    // Inicia uma transação para garantir a atomicidade
     await db.query('BEGIN');
 
-    // 1. Busca o plano e o bloqueia para atualização (SELECT ... FOR UPDATE)
     const planoResult = await db.query('SELECT * FROM PlanosRecuperacao WHERE id = $1 FOR UPDATE', [plano_id]);
     if (planoResult.rows.length === 0) {
       await db.query('ROLLBACK');
@@ -305,7 +295,6 @@ app.post('/api/recuperacao/planos/:id/investir', authenticateToken, async (req, 
 
     const plano = planoResult.rows[0];
 
-    // 2. Verifica se o plano ainda está aberto para investimentos
     if (plano.status !== 'Aberto para Investimento') {
       await db.query('ROLLBACK');
       return res.status(409).json({ error: 'Este plano não está mais aberto para investimentos.' });
@@ -313,27 +302,22 @@ app.post('/api/recuperacao/planos/:id/investir', authenticateToken, async (req, 
 
     const novoValorArrecadado = parseFloat(plano.valor_arrecadado) + parseFloat(valor_investido);
 
-    // 3. Verifica se o investimento não ultrapassa a meta
     if (novoValorArrecadado > parseFloat(plano.valor_estimado)) {
       await db.query('ROLLBACK');
       return res.status(400).json({ error: 'O valor do investimento ultrapassa a meta do plano.' });
     }
 
-    // 4. Registra o investimento na tabela InvestimentosRecuperacao
     const investimentoQuery = 'INSERT INTO InvestimentosRecuperacao(plano_id, investidor_id, valor_investido) VALUES($1, $2, $3) RETURNING *';
     await db.query(investimentoQuery, [plano_id, investidor_id, valor_investido]);
 
-    // 5. Atualiza o valor arrecadado no plano
     const updatePlanoQuery = 'UPDATE PlanosRecuperacao SET valor_arrecadado = $1 WHERE id = $2';
     await db.query(updatePlanoQuery, [novoValorArrecadado, plano_id]);
 
-    // 6. (Opcional) Verifica se a meta foi atingida e atualiza o status do plano
     if (novoValorArrecadado >= parseFloat(plano.valor_estimado)) {
       const updateStatusQuery = 'UPDATE PlanosRecuperacao SET status = $1 WHERE id = $2';
       await db.query(updateStatusQuery, ['Meta Atingida', plano_id]);
     }
 
-    // Confirma a transação
     await db.query('COMMIT');
 
     res.status(201).json({ message: 'Investimento realizado com sucesso!', novoValorArrecadado });
@@ -347,9 +331,8 @@ app.post('/api/recuperacao/planos/:id/investir', authenticateToken, async (req, 
 
 /**
  * Endpoint para obter um resumo das usinas fotovoltaicas.
- * Protegido por autenticação.
  */
-app.get('/usinas/summary', authenticateToken, async (req, res) => {
+app.get('/api/usinas/summary', authenticateToken, async (req, res) => {
   try {
     const countResult = await db.query('SELECT COUNT(*) FROM UsinaFotovoltaica WHERE proprietario_id = $1', [req.user.userId]);
     const totalKwpResult = await db.query('SELECT SUM(capacidade_kwp) FROM UsinaFotovoltaica WHERE proprietario_id = $1', [req.user.userId]);
@@ -370,10 +353,49 @@ app.get('/usinas/summary', authenticateToken, async (req, res) => {
 });
 
 /**
- * Endpoint para obter sugestões de investimento via LLM.
+ * Endpoint para registrar a produção de energia de uma usina.
  * Protegido por autenticação.
  */
-app.post('/llm/suggest-investment', authenticateToken, async (req, res) => {
+app.post('/api/usinas/:id/producao', authenticateToken, async (req, res) => {
+  const { id: usina_id } = req.params;
+  const { producao_kwh, data_leitura } = req.body;
+  const proprietario_id = req.user.userId;
+
+  if (!producao_kwh || !data_leitura) {
+    return res.status(400).json({ error: 'Produção em kWh e data da leitura são obrigatórios.' });
+  }
+
+  try {
+    // 1. Verificar se o usuário é o dono da usina
+    const usinaResult = await db.query('SELECT proprietario_id FROM UsinaFotovoltaica WHERE id = $1', [usina_id]);
+    if (usinaResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Usina não encontrada.' });
+    }
+    if (usinaResult.rows[0].proprietario_id !== proprietario_id) {
+      return res.status(403).json({ error: 'Acesso negado. Você não é o proprietário desta usina.' });
+    }
+
+    // 2. Inserir o registro de produção
+    const queryText = 'INSERT INTO ProducaoEnergia(usina_id, producao_kwh, data_hora_leitura) VALUES($1, $2, $3) RETURNING *';
+    const values = [usina_id, producao_kwh, data_leitura];
+    const { rows } = await db.query(queryText, values);
+    const novoRegistro = rows[0];
+
+    // 3. TODO: Chamar o serviço de blockchain para tokenizar esta produção
+    // Exemplo: blockchainService.mintTokens(proprietario_id, novoRegistro.producao_kwh, novoRegistro.id);
+    console.log(`Produção registrada. Disparar tokenização para ${novoRegistro.producao_kwh} kWh.`);
+
+    res.status(201).json(novoRegistro);
+  } catch (err) {
+    console.error('Erro ao registrar produção de energia:', err);
+    res.status(500).json({ error: 'Erro interno do servidor.' });
+  }
+});
+
+/**
+ * Endpoint para obter sugestões de investimento via LLM.
+ */
+app.post('/api/llm/suggest-investment', authenticateToken, async (req, res) => {
   console.log('Dados recebidos para sugestão:', req.body); // Linha de depuração
   try {
     const suggestion = await llmService.getInvestmentSuggestion(req.body);
@@ -420,12 +442,8 @@ app.get('/api/solar-radiation', async (req, res) => {
 
 /**
  * Endpoint para obter o saldo do ESLNoveloToken para o usuário autenticado.
- * Por enquanto, usa um endereço de carteira fixo para demonstração.
- * No futuro, o endereço da carteira virá do perfil do usuário no banco de dados.
  */
 app.get('/api/token-balance', authenticateToken, async (req, res) => {
-  // TODO: Substituir '0xYourUserWalletAddressHere' pelo endereço da carteira do usuário autenticado
-  // que deve ser armazenado no banco de dados e associado ao req.user.userId
   const userWalletAddress = "0x70997970C51812dc3A0108C7d47860e07cdBdC58"; // Exemplo de endereço de carteira para teste
 
   try {
@@ -443,7 +461,6 @@ app.get('/api/token-balance', authenticateToken, async (req, res) => {
 
 /**
  * Endpoint para enviar ESLNoveloTokens para outro endereço.
- * Protegido por autenticação.
  */
 app.post('/api/send-token', authenticateToken, async (req, res) => {
   const { recipientAddress, amount } = req.body;
@@ -463,12 +480,8 @@ app.post('/api/send-token', authenticateToken, async (req, res) => {
 
 /**
  * Endpoint para obter o histórico de transações do ESLNoveloToken para o usuário autenticado.
- * Por enquanto, usa um endereço de carteira fixo para demonstração.
- * No futuro, o endereço da carteira virá do perfil do usuário no banco de dados.
  */
 app.get('/api/transaction-history', authenticateToken, async (req, res) => {
-  // TODO: Substituir '0xYourUserWalletAddressHere' pelo endereço da carteira do usuário autenticado
-  // que deve ser armazenado no banco de dados e associado ao req.user.userId
   const userWalletAddress = "0x70997970C51812dc3A0108C7d47860e07cdBdC58"; // Exemplo de endereço de carteira para teste
 
   try {
@@ -477,6 +490,24 @@ app.get('/api/transaction-history', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error("Erro no endpoint /api/transaction-history:", error);
     res.status(500).json({ error: "Erro interno do servidor ao obter o histórico de transações." });
+  }
+});
+
+/**
+ * Endpoint para gerar e baixar um relatório de simulação em PDF.
+ */
+app.post('/api/report', async (req, res) => {
+  try {
+    const simulationData = req.body;
+    const pdfBuffer = await reportService.generateReport(simulationData);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename=relatorio-simulacao.pdf');
+    res.send(pdfBuffer);
+
+  } catch (error) {
+    console.error("Erro ao gerar o relatório em PDF:", error);
+    res.status(500).json({ error: "Erro interno do servidor ao gerar o relatório." });
   }
 });
 

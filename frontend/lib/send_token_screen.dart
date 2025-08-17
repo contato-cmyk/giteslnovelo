@@ -13,6 +13,22 @@ class _SendTokenScreenState extends State<SendTokenScreen> {
   final TextEditingController _amountController = TextEditingController();
   final BlockchainService _blockchainService = BlockchainService();
   bool _isLoading = false;
+  double _tokenBalance = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTokenBalance();
+  }
+
+  Future<void> _loadTokenBalance() async {
+    final balance = await _blockchainService.getESLNoveloTokenBalance();
+    if (mounted) {
+      setState(() {
+        _tokenBalance = balance ?? 0.0;
+      });
+    }
+  }
 
   Future<void> _sendTokens() async {
     setState(() {
@@ -33,18 +49,13 @@ class _SendTokenScreenState extends State<SendTokenScreen> {
     }
 
     try {
-      final success = await _blockchainService.sendESLNoveloToken(recipientAddress, amount);
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tokens enviados com sucesso!')),
-        );
-        _recipientController.clear();
-        _amountController.clear();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Falha ao enviar tokens. Verifique o console para mais detalhes.')),
-        );
-      }
+      await _blockchainService.sendESLNoveloToken(recipientAddress, amount);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tokens enviados com sucesso!')),
+      );
+      _recipientController.clear();
+      _amountController.clear();
+      _loadTokenBalance(); // Refresh balance after sending
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Erro: ${e.toString()}')),
@@ -67,6 +78,12 @@ class _SendTokenScreenState extends State<SendTokenScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text(
+              'Seu Saldo: ${_tokenBalance.toStringAsFixed(2)} ESLKWH',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
             TextField(
               controller: _recipientController,
               decoration: const InputDecoration(

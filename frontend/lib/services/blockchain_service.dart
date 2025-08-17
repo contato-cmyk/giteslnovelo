@@ -1,98 +1,63 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:frontend/services/auth_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class BlockchainService {
-  final String _baseUrl = 'http://localhost:3000/api'; // Ajuste conforme a URL do seu backend
+  final SupabaseClient _client = Supabase.instance.client;
 
   Future<double?> getESLNoveloTokenBalance() async {
-    final token = await AuthService.getToken();
-    if (token == null) {
-      print('Token de autenticação não encontrado.');
+    final user = _client.auth.currentUser;
+    if (user == null) {
       return null;
     }
-
     try {
-      final response = await http.get(
-        Uri.parse('$_baseUrl/token-balance'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      );
+      // Na v2, `select().single()` retorna o objeto Map diretamente ou lança um erro.
+      final data = await _client
+          .from('user_tokens')
+          .select('balance')
+          .eq('user_id', user.id)
+          .single();
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        return double.tryParse(data['tokenBalance'].toString());
-      } else {
-        print('Falha ao carregar saldo do token: ${response.statusCode} ${response.body}');
-        return null;
-      }
+      return (data['balance'] as num).toDouble();
     } catch (e) {
-      print('Erro ao conectar com o serviço de blockchain: $e');
+      print('Erro ao carregar saldo do token: $e');
       return null;
     }
   }
 
-  Future<bool> sendESLNoveloToken(String recipientAddress, double amount) async {
-    final token = await AuthService.getToken();
-    if (token == null) {
-      print('Token de autenticação não encontrado.');
-      return false;
+  Future<bool> sendESLNoveloToken(String recipientEmail, double amount) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('Usuário não autenticado.');
     }
 
     try {
-      final response = await http.post(
-        Uri.parse('$_baseUrl/send-token'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: json.encode({
-          'recipientAddress': recipientAddress,
-          'amount': amount,
-        }),
-      );
+      // Encontra o ID do usuário destinatário pelo email
+      final recipientData = await _client
+          .from('profiles')
+          .select('id')
+          .eq('username', recipientEmail) // Assumindo que username é o email
+          .single();
 
-      if (response.statusCode == 200) {
-        print('Tokens enviados com sucesso: ${response.body}');
-        return true;
-      } else {
-        print('Falha ao enviar tokens: ${response.statusCode} ${response.body}');
-        return false;
-      }
+      final recipientUserId = recipientData['id'];
+
+      // Chama a função SQL transfer_tokens
+      await _client.rpc('transfer_tokens', params: {
+        'p_from_user_id': user.id,
+        'p_to_user_id': recipientUserId,
+        'p_amount': amount,
+      });
+
+      return true;
     } catch (e) {
       print('Erro ao enviar tokens: $e');
-      return false;
+      // Lança a exceção para que a UI possa tratá-la
+      throw Exception('Falha ao enviar tokens: ${e.toString()}');
     }
   }
 
+  // Para tokenização interna, o histórico de transações exigiria uma tabela de log dedicada.
+  // Por enquanto, retornaremos uma lista vazia ou simplificaremos.
   Future<List<dynamic>?> getESLNoveloTransactionHistory() async {
-    final token = await AuthService.getToken();
-    if (token == null) {
-      print('Token de autenticação não encontrado.');
-      return null;
-    }
-
-    try {
-      final response = await http.get(
-        Uri.parse('$_baseUrl/transaction-history'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        return data['transactionHistory'];
-      } else {
-        print('Falha ao carregar histórico de transações: ${response.statusCode} ${response.body}');
-        return null;
-      }
-    } catch (e) {
-      print('Erro ao conectar com o serviço de histórico de transações: $e');
-      return null;
-    }
+    // TODO: Implementar uma tabela de log de transações no Supabase para um histórico adequado
+    return []; // Retornando lista vazia por enquanto
   }
 }

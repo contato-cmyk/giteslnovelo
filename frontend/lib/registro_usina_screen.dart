@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'dart:convert';
 import '../services/usina_service.dart';
-import '../services/auth_service.dart';
 
 class RegistroUsinaScreen extends StatefulWidget {
   const RegistroUsinaScreen({super.key});
@@ -29,24 +28,10 @@ class _RegistroUsinaScreenState extends State<RegistroUsinaScreen> {
 
   bool _isLoading = false;
   final UsinaService _usinaService = UsinaService();
-  String? _proficiencyStatus;
 
   // State for the new checklists
   final Map<String, String> _commissioningStatus = {};
   final Map<String, bool> _databookStatus = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _loadProficiencyStatus();
-  }
-
-  Future<void> _loadProficiencyStatus() async {
-    _proficiencyStatus = await AuthService.getProficiencyStatus();
-    if (mounted) {
-      setState(() {});
-    }
-  }
 
   @override
   void dispose() {
@@ -94,7 +79,7 @@ class _RegistroUsinaScreenState extends State<RegistroUsinaScreen> {
       final String resultadosComissionamentoJson = json.encode(checklistJson);
 
       try {
-        final success = await _usinaService.registrarUsina(
+        await _usinaService.registrarUsina(
           nomeUsina: _nomeController.text,
           capacidadeKwp: double.parse(_capacidadeController.text),
           latitude: double.parse(_latitudeController.text),
@@ -111,20 +96,16 @@ class _RegistroUsinaScreenState extends State<RegistroUsinaScreen> {
           dataComissionamento: _dataComissionamentoController.text.isEmpty ? null : _dataComissionamentoController.text,
         );
 
-        if (success && mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Usina registrada com sucesso!')),
+            const SnackBar(content: Text('Usina registrada com sucesso!')), 
           );
           Navigator.of(context).pushReplacementNamed('/dashboard');
-        } else if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Erro ao registrar usina. Verifique os dados.')),
-          );
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Erro de conexão: $e')),
+            SnackBar(content: Text('Erro: $e')),
           );
         }
       }
@@ -143,9 +124,7 @@ class _RegistroUsinaScreenState extends State<RegistroUsinaScreen> {
       appBar: AppBar(
         title: const Text('Registrar Usina Existente'),
       ),
-      body: _proficiencyStatus != 'approved'
-          ? _buildRestrictedView()
-          : Padding(
+      body: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Form(
                 key: _formKey,
@@ -180,31 +159,6 @@ class _RegistroUsinaScreenState extends State<RegistroUsinaScreen> {
                 ),
               ),
             ),
-    );
-  }
-
-  Widget _buildRestrictedView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text(
-              'Acesso restrito. Sua proficiência ainda não foi aprovada.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pushNamed(context, '/proficiency_submission');
-              },
-              child: const Text('Enviar/Revisar Proficiência'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 

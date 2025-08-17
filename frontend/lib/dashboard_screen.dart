@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/services/usina_service.dart';
 import 'package:frontend/services/blockchain_service.dart';
+import 'package:frontend/services/recovery_service.dart';
 import 'package:frontend/services/auth_service.dart';
 import 'package:frontend/recovery_request_list_screen.dart';
 import 'package:frontend/proposal_list_screen.dart';
+import 'package:frontend/create_recovery_request_screen.dart';
 import 'package:intl/intl.dart';
 import 'dart:math';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -19,14 +19,15 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   final UsinaService _usinaService = UsinaService();
   final BlockchainService _blockchainService = BlockchainService();
+  final RecoveryService _recoveryService = RecoveryService();
+  final AuthService _authService = AuthService();
   int _totalUsinas = 0;
   double _valuation = 0.0;
   double _tokenBalance = 0.0;
   bool _isLoading = true;
   bool _isDemoMode = false;
-  String? _proficiencyStatus;
-  bool _isAdmin = false;
-  int _pendingSubmissions = 0;
+  List<Map<String, dynamic>> _openRecoveryRequests = [];
+  String? _userRole;
 
   // Demo data percentages
   double _demoResidentialPercentage = 0.0;
@@ -36,52 +37,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _loadInitialData();
+    _loadDashboardData();
   }
 
-  Future<void> _loadInitialData() async {
+  Future<void> _loadDashboardData() async {
     setState(() {
       _isLoading = true;
     });
 
-    _proficiencyStatus = await AuthService.getProficiencyStatus();
-    _isAdmin = await AuthService.getIsAdmin() ?? false;
-
-    if (_isAdmin) {
-      await _fetchPendingSubmissions();
+    if (_isDemoMode) {
+      _generateDemoData();
+      setState(() {
+        _isLoading = false;
+      });
+      return;
     }
 
-    if (_isAdmin || _proficiencyStatus == 'approved') {
-      await _fetchDashboardData();
-    }
-
-    setState(() {
-      _isLoading = false;
-    });
-  }
-
-  Future<void> _fetchPendingSubmissions() async {
     try {
-      final token = await AuthService.getToken();
-      if (token == null) return;
+      final summary = await _usinaService.getUsinaSummary();
+      final openRequests = await _recoveryService.getOpenRecoveryRequests();
+      final userRole = await _authService.getUserRole();
+      // final tokenBalance = await _blockchainService.getESLNoveloTokenBalance(); // I will comment this for now
 
-      final response = await http.get(
-        Uri.parse('http://localhost:3000/proficiency/pending-proficiencies'),
-        headers: {
-          'Authorization': 'Bearer $token',
-        },
-      );
-      if (response.statusCode == 200) {
-        final submissions = json.decode(response.body);
-        if (mounted) {
-          setState(() {
-            _pendingSubmissions = submissions.length;
-          });
-        }
+      if (mounted) {
+        setState(() {
+          if (summary != null) {
+            _totalUsinas = summary['totalUsinas'];
+            _valuation = summary['valuation'];
+          }
+          _openRecoveryRequests = openRequests;
+          _userRole = userRole;
+          // if (tokenBalance != null) {
+          //   _tokenBalance = tokenBalance;
+          // }
+          _isLoading = false;
+        });
       }
     } catch (e) {
-      // Silently fail for now
-      print('Error fetching pending submissions: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao carregar dados do dashboard: $e')),
+        );
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -101,36 +101,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _demoIndustrialPercentage = (i / sum) * 100;
   }
 
-  Future<void> _fetchDashboardData() async {
-    if (_isDemoMode) {
-      _generateDemoData();
-      return;
-    }
-
-    try {
-      final summary = await _usinaService.getUsinaSummary();
-      final tokenBalance = await _blockchainService.getESLNoveloTokenBalance();
-
-      if (mounted) {
-        setState(() {
-          if (summary != null) {
-            _totalUsinas = summary['totalUsinas'];
-            _valuation = summary['valuation'];
-          }
-          if (tokenBalance != null) {
-            _tokenBalance = tokenBalance;
-          }
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao carregar dados do dashboard: $e')),
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -146,7 +116,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   setState(() {
                     _isDemoMode = value;
                   });
-                  _loadInitialData();
+                  _loadDashboardData();
                 },
               ),
             ],
@@ -155,84 +125,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _isAdmin
-              ? _buildAdminDashboard()
-              : (_proficiencyStatus == 'approved'
-                  ? _buildUserDashboard()
-                  : _buildRestrictedView()),
-    );
-  }
-
-  Widget _buildAdminDashboard() {
-    return RefreshIndicator(
-      onRefresh: _loadInitialData,
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_pendingSubmissions > 0)
-              Card(
-                color: Colors.orange.shade100,
-                child: ListTile(
-                  leading: const Icon(Icons.notification_important, color: Colors.orange),
-                  title: Text('$_pendingSubmissions novas submissões de proficiência.'),
-                  subtitle: const Text('Aguardando sua revisão.'),
-                  trailing: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/admin_proficiency_review').then((_) => _loadInitialData());
-                    },
-                    child: const Text('Revisar'),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 16),
-            _buildUserDashboardContent(),
-          ],
-        ),
-      ),
+          : _buildUserDashboard(),
     );
   }
 
   Widget _buildUserDashboard() {
     return RefreshIndicator(
-      onRefresh: _loadInitialData,
+      onRefresh: _loadDashboardData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         child: _buildUserDashboardContent(),
-      ),
-    );
-  }
-
-  Widget _buildRestrictedView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Text(
-              'Acesso restrito. Sua proficiência ainda não foi aprovada ou está pendente de envio.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pushNamed(context, '/proficiency_submission');
-              },
-              child: const Text('Enviar/Revisar Proficiência'),
-            ),
-            const SizedBox(height: 10),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pushNamed(context, '/investment_calculator');
-              },
-              child: const Text('Ir para Calculadora'),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -319,16 +221,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 );
               },
             ),
-          const SizedBox(height: 20),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const RecoveryRequestListScreen()),
-              );
-            },
-            child: const Text('Ver Solicitações de Recuperação'),
           ),
+          const SizedBox(height: 20),
+          if (_userRole == 'service_provider')
+            ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const RecoveryRequestListScreen()),
+                );
+              },
+              child: const Text('Ver Solicitações de Recuperação'),
+            ),
+          if (_userRole == 'owner') ...[
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pushNamed(context, '/log_production');
+              },
+              child: const Text('Registrar Produção de Energia'),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const CreateRecoveryRequestScreen()),
+                );
+              },
+              child: const Text('Criar Solicitação de Recuperação'),
+            ),
+            if (_openRecoveryRequests.isNotEmpty)
+              const SizedBox(height: 20),
+            if (_openRecoveryRequests.isNotEmpty)
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => ProposalListScreen(requestId: _openRecoveryRequests.first['id'])),
+                  );
+                },
+                child: const Text('Ver Propostas Recebidas'),
+              ),
+          ],
         ],
       ),
     );

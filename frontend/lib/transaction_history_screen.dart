@@ -54,24 +54,19 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                   itemCount: _transactions.length,
                   itemBuilder: (context, index) {
                     final transaction = _transactions[index];
-                    final isSent = transaction['type'] == 'sent';
-                    final icon = isSent ? Icons.arrow_upward : Icons.arrow_downward;
-                    final color = isSent ? Colors.red : Colors.green;
-
                     return Card(
                       margin: const EdgeInsets.symmetric(vertical: 4.0),
                       child: ListTile(
-                        leading: Icon(icon, color: color),
+                        leading: Icon(Icons.swap_horiz, color: Colors.blueAccent), // Generic icon for now
                         title: Text(
-                          '${isSent ? 'Enviado para' : 'Recebido de'}: ${transaction['to'] == '0x0000000000000000000000000000000000000000' ? 'Contrato' : (isSent ? transaction['to'] : transaction['from'])}',
+                          'Para: ${transaction['to']}',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('Quantidade: ${transaction['amount']} ESLKWH'),
-                            Text('Data: ${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.parse(transaction['timestamp']))}'),
-                            Text('Hash: ${transaction['hash'].substring(0, 10)}...'),
+                            Text('Hash: ${transaction['transactionHash'].substring(0, 10)}...'),
                           ],
                         ),
                         isThreeLine: true,

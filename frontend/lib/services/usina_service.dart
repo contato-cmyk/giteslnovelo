@@ -1,12 +1,10 @@
 
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:frontend/services/auth_service.dart'; // Importa o AuthService para pegar o token
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class UsinaService {
-  static const String _baseUrl = 'http://localhost:3000'; // Base URL do seu backend
+  final SupabaseClient _client = Supabase.instance.client;
 
-  Future<bool> registrarUsina({
+  Future<void> registrarUsina({
     required String nomeUsina,
     required double capacidadeKwp,
     required double latitude,
@@ -22,69 +20,64 @@ class UsinaService {
     String? resultadosComissionamento,
     String? dataComissionamento,
   }) async {
-    final token = await AuthService.getToken();
-    if (token == null) {
-      print('Token não encontrado. Usuário não autenticado.');
-      return false;
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('Usuário não autenticado.');
     }
 
-    final response = await http.post(
-      Uri.parse('$_baseUrl/usinas'),
-      headers: <String, String>{
-        'Content-Type': 'application/json; charset=UTF-8',
-        'Authorization': 'Bearer $token', // Envia o token no cabeçalho
-      },
-      body: jsonEncode(<String, dynamic>{
-        'nome_usina': nomeUsina,
-        'capacidade_kwp': capacidadeKwp,
-        'latitude': latitude,
-        'longitude': longitude,
-        'data_instalacao': dataInstalacao,
-        'fabricante_modulo': fabricanteModulo,
-        'modelo_modulo': modeloModulo,
-        'quantidade_modulos': quantidadeModulos,
-        'potencia_modulo_unitario_wp': potenciaModuloUnitarioWp,
-        'fabricante_inversor': fabricanteInversor,
-        'modelo_inversor': modeloInversor,
-        'quantidade_inversores': quantidadeInversores,
-        'resultados_comissionamento': resultadosComissionamento,
-        'data_comissionamento': dataComissionamento,
-      }),
-    );
-
-    if (response.statusCode == 201) {
-      print('Usina registrada com sucesso!');
-      return true;
-    } else {
-      print('Falha ao registrar usina: ${response.body}');
-      return false;
-    }
+    await _client.from('UsinaFotovoltaica').insert({
+      'proprietario_id': user.id,
+      'nome_usina': nomeUsina,
+      'capacidade_kwp': capacidadeKwp,
+      'latitude': latitude,
+      'longitude': longitude,
+      'data_instalacao': dataInstalacao,
+      'fabricante_modulo': fabricanteModulo,
+      'modelo_modulo': modeloModulo,
+      'quantidade_modulos': quantidadeModulos,
+      'potencia_modulo_unitario_wp': potenciaModuloUnitarioWp,
+      'fabricante_inversor': fabricanteInversor,
+      'modelo_inversor': modeloInversor,
+      'quantidade_inversores': quantidadeInversores,
+      'resultados_comissionamento': resultadosComissionamento,
+      'data_comissionamento': dataComissionamento,
+    });
   }
 
   Future<Map<String, dynamic>?> getUsinaSummary() async {
-    final token = await AuthService.getToken();
-    if (token == null) {
-      print('Token não encontrado. Usuário não autenticado.');
+    final user = _client.auth.currentUser;
+    if (user == null) {
       return null;
     }
 
-    try {
-      final response = await http.get(
-        Uri.parse('$_baseUrl/usinas/summary'),
-        headers: <String, String>{
-          'Authorization': 'Bearer $token',
-        },
-      );
+    final response = await _client
+        .from('UsinaFotovoltaica')
+        .select('id, capacidade_kwp')
+        .eq('proprietario_id', user.id);
 
-      if (response.statusCode == 200) {
-        return jsonDecode(response.body);
-      } else {
-        print('Falha ao obter resumo das usinas: ${response.body}');
-        return null;
-      }
-    } catch (e) {
-      print('Erro de conexão ao obter resumo das usinas: $e');
-      return null;
+
+    final usinas = response as List<dynamic>;
+    final totalUsinas = usinas.length;
+    final totalKwp = usinas.fold(0.0, (sum, usina) => sum + usina['capacidade_kwp']);
+    final valuation = totalKwp * 1000;
+
+    return {
+      'totalUsinas': totalUsinas,
+      'valuation': valuation,
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> getUsinas() async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw Exception('Usuário não autenticado.');
     }
+
+    final response = await _client
+        .from('UsinaFotovoltaica')
+        .select('id, nome_usina')
+        .eq('proprietario_id', user.id);
+
+    return (response as List<dynamic>).cast<Map<String, dynamic>>();
   }
 }

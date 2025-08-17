@@ -26,12 +26,12 @@ class _LoginScreenState extends State<LoginScreen> {
       });
 
       try {
-        final success = await _authService.login(
+        final user = await _authService.signIn(
           _emailController.text,
           _passwordController.text,
         );
 
-        if (success) {
+        if (user != null) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (context) => DiagnosticoScreen(selectedSource: widget.selectedSource)),
           );
@@ -42,7 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro de conexão: $e')),
+          SnackBar(content: Text('Erro: $e')),
         );
       }
 

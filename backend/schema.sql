@@ -96,3 +96,23 @@ CREATE TABLE IF NOT EXISTS CustosProducao (
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Tabela para armazenar tarifas de energia da ANEEL de forma estruturada
+CREATE TABLE IF NOT EXISTS TarifasANEEL (
+    id SERIAL PRIMARY KEY,
+    distribuidora VARCHAR(255) NOT NULL,
+    estado VARCHAR(2) NOT NULL,
+    perfil_investimento VARCHAR(50) NOT NULL,
+    classe VARCHAR(255),
+    modalidade VARCHAR(255),
+    tarifa_te DECIMAL(10, 6),
+    tarifa_tusd DECIMAL(10, 6),
+    tarifa_total DECIMAL(10, 6),
+    inicio_vigencia DATE,
+    fim_vigencia DATE,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Adiciona índices para otimizar as consultas mais comuns
+CREATE INDEX IF NOT EXISTS idx_tarifas_distribuidora ON TarifasANEEL(distribuidora);
+CREATE INDEX IF NOT EXISTS idx_tarifas_estado_perfil ON TarifasANEEL(estado, perfil_investimento);
