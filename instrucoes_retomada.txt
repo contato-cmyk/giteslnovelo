@@ -1,0 +1,29 @@
+## Instruções para Retomar o Projeto - 14 de Agosto de 2025
+
+**Resumo do que foi feito hoje:**
+
+1.  **Análise do Projeto:** Entendemos a estrutura do seu frontend (Flutter) e backend (Node.js).
+2.  **Migração do Backend (Início):**
+    *   **Banco de Dados:** Decidimos migrar para o Supabase como backend completo (banco de dados + API + autenticação), devido às limitações de cartão de crédito em outras plataformas gratuitas.
+    *   **Esquema do Banco de Dados:** Atualizamos o `schema.sql` para incluir a tabela `profiles` (para papéis de usuário) e ajustamos as tabelas de recuperação de ativos.
+    *   **Funções SQL no Supabase:** Criamos a função `accept_proposal` no Supabase.
+    *   **Serviços Flutter:** Começamos a migrar os serviços do Flutter para usar o Supabase diretamente (AuthService, UsinaService, RecoveryService).
+3.  **Problemas com Git:** Resolvemos os problemas de configuração do Git e você conseguiu enviar seu código para o novo repositório público no GitHub (`https://github.com/contato-cmyk/giteslnovelo`).
+4.  **Problemas com Hospedagem Gratuita:** Tentamos Render, Heroku e Glitch, mas todos exigiram cartão de crédito. A solução final é usar o Supabase para tudo.
+5.  **Configuração do Supabase no Flutter:** Inicializamos o Supabase no `main.dart` do seu projeto Flutter.
+6.  **Segurança da Senha:** Você compartilhou sua senha do Supabase. **Lembre-se da minha forte recomendação para alterá-la assim que possível.**
+
+**Como Retomar Amanhã:**
+
+1.  **Abra o Terminal/PowerShell:** Abra uma nova janela do PowerShell.
+2.  **Navegue até a Pasta do Projeto:**
+    ```powershell
+    cd C:\Users\igord\Documents\esl-novelo
+    ```
+3.  **Inicie o Gemini PRO:** Execute o comando para iniciar a sessão com o Gemini PRO (o comando exato pode variar dependendo de como você o executa, mas geralmente é algo como `gemini-pro` ou `python -m gemini_cli`).
+
+**Próxima Tarefa:**
+
+Quando retomarmos, a próxima tarefa será **migrar a lógica de interação com a blockchain para uma Função "Edge" do Supabase.** Já criamos a estrutura da função (`supabase/functions/blockchain/index.ts`), e o próximo passo é preencher o código dela com a lógica da blockchain. Para isso, precisaremos do **endereço do seu contrato `ESLNoveloToken` e da ABI do contrato.**
+
+Até amanhã!

@@ -6,6 +6,7 @@ import 'package:frontend/services/auth_service.dart';
 import 'package:frontend/recovery_request_list_screen.dart';
 import 'package:frontend/proposal_list_screen.dart';
 import 'package:frontend/create_recovery_request_screen.dart';
+import 'package:frontend/investment_plans_screen.dart';
 import 'package:intl/intl.dart';
 import 'dart:math';
 
@@ -220,6 +221,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 );
               },
+            ),
+          ),
+          const SizedBox(height: 20),
+          Center(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12)),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const InvestmentPlansScreen()),
+                );
+              },
+              child: const Text('Ver Planos de Investimento Disponíveis'),
             ),
           ),
           const SizedBox(height: 20),

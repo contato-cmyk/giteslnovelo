@@ -1,0 +1,71 @@
+--- Status das Implementações (Análise de Consistência) ---
+
+Esta análise compara o fluxo de usuário descrito com o estado atual do software.
+
+Legenda:
+✅ Implementado: Funcionalidade presente no frontend, backend e banco de dados.
+⚠️ Parcialmente Implementado: Partes da funcionalidade existem, mas há lacunas.
+❌ Não Implementado: Nenhuma evidência clara da funcionalidade.
+
+
+### Jornada 1: Novo Investidor
+
+*   **Cadastro de Usuário:** ✅ Implementado
+    *   Evidências: Tela `registration_screen.dart`, serviço `auth.js`, tabela `Usuarios`.
+
+*   **Simulação de Investimento:** ✅ Implementado
+    *   Evidências: Tela `investment_calculator_screen.dart`, serviço `investment_service.dart`.
+
+*   **Download de Relatório PDF:** ✅ Implementado
+    *   Evidências: Serviço `reportService.js` no backend, função `_downloadReportFromServer` no frontend.
+
+*   **Detalhes do Relatório (Gráficos, etc.):** ⚠️ Parcialmente Implementado
+    *   Análise: O backend gera um PDF com dados financeiros e um gráfico de exemplo. Gráficos específicos de "perfis de consumo" e "produtividade" não estão implementados no `reportService.js`.
+
+*   **Publicar Solicitação de Orçamento (RFQ) para Novo Projeto:** ❌ Não Implementado
+    *   Análise: Não há UI para "Publicar Solicitação" após o relatório. O esquema do DB (`Proposals`) parece ser apenas para recuperação de ativos, não para novos projetos.
+
+*   **Dashboard de Orçamentos e Gestão de Propostas (Novos Projetos):** ❌ Não Implementado
+    *   Análise: Consequência do ponto anterior. Não há fluxo para exibir ou gerenciar essas propostas.
+
+*   **Ambiente de Acompanhamento de Projeto:** ❌ Não Implementado
+    *   Análise: Nenhuma evidência de um ambiente compartilhado para gestão de projetos.
+
+
+### Jornada 2: Proprietário de Usina Existente
+
+*   **Avaliação de Proficiência:** ✅ Implementado
+    *   Evidências: Telas `proficiency_submission_screen.dart`, `admin_proficiency_review_screen.dart`, colunas `proficiency_*` na tabela `Usuarios`.
+
+*   **Cadastro de Usina:** ✅ Implementado
+    *   Evidências: Tela `registro_usina_screen.dart`, tabela `UsinaFotovoltaica`.
+
+*   **Inserir Produção Mensal de Energia:** ⚠️ Parcialmente Implementado
+    *   Análise: Tabela `ProducaoEnergia` e endpoint `POST /api/usinas/:id/producao` existem. **Falta a tela no frontend** para o usuário inserir os dados.
+
+*   **Geração de Tokens (Tokenização):** ⚠️ Parcialmente Implementado
+    *   Análise: Mecanismo (`blockchainService.js`, `ESLNoveloToken.sol`, `tokenizado` na `ProducaoEnergia`) existe. Falta o **gatilho** (fluxo do usuário para inserir produção).
+
+*   **Transferência de Tokens:** ✅ Implementado
+    *   Evidências: Telas `send_token_screen.dart`, `transaction_history_screen.dart`.
+
+*   **Dashboard com Valuation do Ativo:** ✅ Implementado
+    *   Evidências: `dashboard_screen.dart`, endpoint `/api/usinas/summary`.
+
+*   **Marketplace de Operação e Manutenção (O&M):** ❌ Não Implementado
+    *   Análise: Não há coluna para "sinalizar necessidade de O&M" na `UsinaFotovoltaica` nem tela para prestadores visualizarem.
+
+
+### Jornada 3: Prestador de Serviço
+
+*   **Cadastro e Validação:** ✅ Implementado
+    *   Evidências: Tela `service_provider_registration_screen.dart`, tabela `ServiceProviders`. Processo de validação manual.
+
+
+### Jornada 4: Recuperação de Ativos
+
+*   **Solicitar Recuperação de Ativo:** ✅ Implementado
+    *   Evidências: Tela `asset_recovery_screen.dart`, tabelas `RecoveryRequests` e `Proposals`.
+
+
+--- FIM DO RELATÓRIO DE STATUS ---

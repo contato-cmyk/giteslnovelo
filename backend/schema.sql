@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS RecoveryRequests (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     usina_id UUID NOT NULL REFERENCES UsinaFotovoltaica(id),
     requester_id UUID NOT NULL REFERENCES Usuarios(id),
+    investment_needed DECIMAL(12, 2),
+    loss_justification TEXT,
     status VARCHAR(50) NOT NULL DEFAULT 'open', -- Ex: 'open', 'in_progress', 'closed'
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -47,6 +49,27 @@ CREATE TABLE IF NOT EXISTS Proposals (
     status VARCHAR(50) NOT NULL DEFAULT 'pending', -- Ex: 'pending', 'accepted', 'rejected'
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Tabela para os Planos de Recuperação que serão financiados
+CREATE TABLE IF NOT EXISTS RecoveryPlans (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    proposal_id UUID NOT NULL REFERENCES Proposals(id),
+    target_value DECIMAL(12, 2) NOT NULL,
+    current_value DECIMAL(12, 2) DEFAULT 0.00,
+    status VARCHAR(50) NOT NULL DEFAULT 'funding', -- 'funding', 'fully_funded', 'completed', 'cancelled'
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Tabela para registrar os investimentos feitos nos planos de recuperação
+CREATE TABLE IF NOT EXISTS Investments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    plan_id UUID NOT NULL REFERENCES RecoveryPlans(id),
+    investor_id UUID NOT NULL REFERENCES Usuarios(id),
+    amount DECIMAL(12, 2) NOT NULL,
+    transaction_hash VARCHAR(66), -- Hash da transação na blockchain
+    created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Tabela para armazenar informações das usinas fotovoltaicas

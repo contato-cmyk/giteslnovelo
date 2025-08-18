@@ -1,0 +1,152 @@
+--- Instruções de Retomada do Projeto ESL-NOVELO ---
+
+Este documento contém as instruções necessárias para configurar e rodar o projeto ESL-NOVELO a partir de um ambiente limpo, bem como o descritivo do fluxo de usuário para referência.
+
+**Data de Geração:** 16 de agosto de 2025, 12:34:56
+**Ponto de Recuperação (Git Commit SHA):** 702901b796c2729195bf13b9bee4a8b050ce93e9
+
+---
+
+### 1. Configuração Inicial do Ambiente
+
+**Pré-requisitos:**
+*   Node.js (versão 18 ou superior)
+*   Flutter (versão 3.x ou superior)
+*   Python (versão 3.8 ou superior)
+*   Git
+*   Docker (opcional, para rodar PostgreSQL localmente ou usar Supabase)
+*   Ferramentas de Build C++ para Windows (necessário para `psycopg2-binary` no Python)
+
+**Passos:**
+
+1.1. **Clonar o Repositório:**
+    ```bash
+    git clone [URL do seu repositório Git]
+    cd esl-novelo
+    ```
+    (Se você já tem o projeto, apenas certifique-se de que está na branch `main` e que suas alterações estão salvas ou commitadas.)
+
+1.2. **Configurar o Banco de Dados (Supabase):**
+    *   Crie um novo projeto no Supabase ou use o existente.
+    *   **Aplique o esquema do banco de dados:**
+        *   Acesse o painel do Supabase > SQL Editor.
+        *   Copie e execute o conteúdo completo do arquivo `backend/schema.sql` no editor de SQL. Isso criará todas as tabelas necessárias, incluindo a `TarifasANEEL`.
+    *   **Obtenha as credenciais do banco de dados:**
+        *   No painel do Supabase, vá em Project Settings > Database.
+        *   Na seção "Connection info", selecione "Use connection pooling".
+        *   Anote os valores de `Host`, `User`, `Password` (sua senha do banco de dados), `Port` (geralmente 5432), e `Database` (geralmente `postgres`).
+
+1.3. **Configurar o Backend (Node.js):**
+    *   Navegue até a pasta `backend`:
+        ```bash
+        cd backend
+        ```
+    *   Instale as dependências do Node.js:
+        ```bash
+        npm install
+        ```
+    *   **Configure as variáveis de ambiente do banco de dados:**
+        *   No terminal onde você vai rodar o backend, defina as variáveis de ambiente com as credenciais do Supabase (usando o Connection Pooler):
+            ```powershell
+            # Exemplo para PowerShell (Windows)
+            $env:DB_HOST = "aws-0-sa-east-1.pooler.supabase.com"
+            $env:DB_USER = "postgres.[SEU_PROJECT_REF_AQUI]"
+            $env:DB_PASSWORD = "SUA_SENHA_DO_BANCO_DE_DADOS_AQUI"
+            $env:DB_PORT = "5432"
+            $env:DB_NAME = "postgres"
+            ```
+            (Substitua `[SEU_PROJECT_REF_AQUI]` pelo ID do seu projeto Supabase, ex: `negflugekarwfgcjabgh`)
+    *   **Inicie o servidor backend:**
+        ```bash
+        node index.js
+        ```
+        (Deixe este terminal aberto e rodando.)
+
+1.4. **Configurar o Processamento de Dados ANEEL (Python):**
+    *   **Instale as ferramentas de build C++ (APENAS WINDOWS):**
+        *   Se você estiver no Windows e tiver problemas com `psycopg2-binary`, baixe e instale "Build Tools for Visual Studio" de `https://visualstudio.microsoft.com/downloads/`.
+        *   Durante a instalação, selecione a carga de trabalho **"Desenvolvimento para desktop com C++"**.
+        *   Reinicie o terminal após a instalação.
+    *   **Instale as dependências Python:**
+        *   No terminal (na raiz do projeto `esl-novelo`), execute:
+            ```bash
+            python -m pip install pandas requests psycopg2-binary
+            ```
+    *   **Popule a tabela de tarifas ANEEL:**
+        *   No mesmo terminal, execute o script:
+            ```bash
+            python backend/process_aneel_data.py
+            ```
+        *   Este script baixará os dados da ANEEL e os inserirá na tabela `TarifasANEEL` do seu banco de dados.
+
+1.5. **Configurar o Frontend (Flutter):**
+    *   Navegue até a pasta `frontend`:
+        ```bash
+        cd frontend
+        ```
+    *   Instale as dependências do Flutter:
+        ```bash
+        flutter pub get
+        ```
+    *   **Execute o aplicativo Flutter:**
+        ```bash
+        flutter run -d web-server
+        ```
+        (Ou `flutter run` para emulador/dispositivo físico. Lembre-se de que o IP do backend no `investment_calculator_screen.dart` é `10.0.2.2` para emulador Android e `localhost` para web.)
+
+---
+
+### 2. Ajuste Manual de Dados (ENEL)
+
+*   Se você ainda não fez, adicione manualmente as entradas da ENEL para os perfis "Residencial" e "Industrial" no arquivo `backend/data/aneel_tariffs.json`. Embora a API agora use o banco de dados, este arquivo ainda é usado para a lista de distribuidoras no frontend.
+    *   **Para o perfil Residencial:** Encontre a linha ` "Residencial": [` e cole o seguinte trecho logo após o `[`:
+        ```json
+              {
+                "te": 0.295,
+                "tusd": 0.360,
+                "distribuidora": "ENEL",
+                "classe": "B1",
+                "modalidade": "Convencional",
+                "inicio_vigencia": "2024-01-01",
+                "fim_vigencia": "2024-12-31",
+                "tarifa_total": 0.655
+              },
+        ```
+    *   **Para o perfil Industrial:** Encontre a linha `"Industrial": [` e cole o seguinte trecho logo após o `[`:
+        ```json
+              {
+                "te": 0.315,
+                "tusd": 0.370,
+                "distribuidora": "ENEL",
+                "classe": "B3",
+                "modalidade": "Convencional",
+                "inicio_vigencia": "2024-01-01",
+                "fim_vigencia": "2024-12-31",
+                "tarifa_total": 0.685
+              },
+        ```
+    *   **Importante:** Após editar este arquivo, **reinicie o servidor backend** para que as alterações sejam carregadas.
+
+---
+
+### 3. Descrição do Fluxo de Experiência do Usuário
+
+> Ok, vou descrever o fluxo da experiencia do usuário; Faz cadastro, seleciona o tipo de autoprodução que deseja se engajar, simula e analise modelos de investimento na geração distribída, │
+│     faz downlod de relatórios em pdf com dados técnicos, financeiros (CAPEX, OPEX e LCOE) inclusos (On-grid, off-grid, híbrido{com armazenamento em bateria}, e grid zero{priorizando         │
+│    autoconsumo} também contemplando graficos de perfis de consumo, fluxo de caixa e estimativa de produtividade{aplicar modelos de apresentações didáticos e visualmente agradáveis}, com o   │
+│    relatório emitido a aplicação pergunta se deseja publicar a solicitação de orçamento dentro da plataforma para que seja atendida por empresas que estarão préviamente cadastradas, este    │
+│    mesmo usuário terá acesso ao dashboard indicando quantidades de solicitações de orçamento bem como a gestão destes orçamentos dos quais a empresa só entrará com uma confirmação se        │
+│    consegue ou não atender à expectativa da simulação, o próximo fluxo é saber se o usuário deseja iniciar um projeto do qual ele e o prestador de serviço compartilhes o mesmo ambiente de   │
+│    acompanhamento do projeto{análise de viabilidade técnica e de conexão com a rede elétrica ou não, caracteristicas elétricas do gerador conforme sua topologia primariamente selecionada    │
+│    sobre o tipo de autoprodução desejada, caso o usuário já possua uma usina ele poderá realizar a avaliação de proficiência para que assim tenha acesso ao ambiente de cadastro do gerador   │
+│    e/ou usina, com a usina cadastrada ele deverá inseir a produção mensal aferida por medidor de energia homologado e certificado{referência o medidor de energia da solarview} essas         │
+│    informações serão compiladas e ele terá de informar qual a finalidade do uso desta energia{se é uso residencial, se possui algum tipo de comério ou produção nesta unidade consumidora, se │
+│     é comércio, industria ou agronegócio e assim será gerado token que será transacionado internamente entre os usuário com a finalidade de representar parciais de interesse{se produzi      │
+│    1000kWh tenho 1000Tokens posso transferir 100tokens para um usuário e esses tokens representa o nível de interesse de negócio ou podem emitir uma assinatura de parceiro investidor que    │
+│    representará neste caso uma parcela percentual de investimento relacionado ou outro indicativo do dashboard que será o valuation deste ativo{joão tem 5 usinas cadastradas, 1 rastreadas   │
+│    com 1000kWh produzido e pedro tem 100tokens de intenção e 200tokens de parceiro investidor}, as usinas cadastradas podem flegar que precisam de orçamentos de operação e manutenção, e os  │
+│    prestadores de serviço visualizarão um dashboard com quantidades de solicitações "flagadas" dos quais responderão se atendem ao estimado de custo de O&M prédefinido pelas informações     │
+│    inseridas na plataforma durante o cadastro, para ser um prestador de serviço cadastrado terão que enviar o cartão cnpj para a plataforma e eu como desenvolvedor e operador vou ligar para │
+│     eles e validar se são ápitos ou não para atuarem dentro da plataforma ofertando serviços, o modelo de recuperação de ativos exigirá que a usina já esteja cadastrada e sinalize o valor   │
+│    exato de investimento que deseja receber e o valor de prejuízo estimado para a vida útil{quanto ele estima perder de dinheiro nos próximos 10 anos com o ativo, sendo essa a justificativa │
+│     de reenvestimento}.
